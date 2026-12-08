@@ -30,7 +30,6 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
           server-dir: /www/carto/
           # Jamais envoyés, donc jamais écrasés ni supprimés sur le serveur
           exclude: |
