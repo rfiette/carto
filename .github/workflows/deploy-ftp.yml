@@ -1,0 +1,46 @@
+name: Déploiement FTP
+
+# Envoie le site sur l'hébergement (/www/carto/) après chaque mise à jour de main,
+# uniquement si les tests sont passés. Lançable aussi à la main depuis l'onglet Actions.
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-ftp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          server-dir: /www/carto/
+          # Jamais envoyés, donc jamais écrasés ni supprimés sur le serveur
+          exclude: |
+            **/.git*
+            **/.git*/**
+            **/node_modules/**
+            miniatures/**
+            cartothèque.csv
+            csv_to_geojson.py
+            tests/**
+            tests.yml
+            playwright.config.js
+            package.json
+            package-lock.json
+            README.md
