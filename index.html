@@ -827,15 +827,17 @@ function eachCarteLayer(fn){for(const k in layerMap)fn(layerMap[k]);}
 
 function selectZoom(id){
   if(!layerMap[id])creerCalquesObs();
-  select(id);
-  const layer=layerMap[id];
-  if(layer){
-    // Rouvrir la popup après le zoom pour qu'elle se recadre dans l'écran
-    map.once('moveend',()=>{if(activeL===layer){layer.closePopup();layer.openPopup();}});
-    map.fitBounds(layer.getBounds(),{maxZoom:14,padding:[40,40]});
-  }
+  const layer=layerMap[id];if(!layer)return;
+  // Sélectionner sans recentrer ni ouvrir : un recentrage suivi du zoom décalait la fiche hors de l'écran
+  select(id,{sansOuvrir:true});
+  let ouverte=false;
+  const ouvrir=()=>{if(ouverte||activeL!==layer)return;ouverte=true;layer.openPopup();};
+  // La fiche s'ouvre une fois le zoom terminé (Leaflet la recadre alors dans l'écran)
+  map.once('moveend',ouvrir);
+  map.fitBounds(layer.getBounds(),{maxZoom:14,padding:[40,40]});
+  setTimeout(ouvrir,1500); // filet de sécurité si aucun déplacement n'a lieu
 }
-function select(id){
+function select(id,opts={}){
   if(activeL){
     if(heatmapActif) appliquerHeatmapLayer(activeL);
     else activeL.setStyle(sb(activeL.feature));
@@ -854,6 +856,7 @@ function select(id){
   } else {
     layer.setStyle(ss(layer.feature));
   }
+  if(opts.sansOuvrir)return;
   // Centrer sur la carte sans changer le zoom
   map.panTo(layer.getBounds().getCenter());
   layer.openPopup();

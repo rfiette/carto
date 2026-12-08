@@ -1,0 +1,8 @@
+id_carte,nom,date,type,dept,lien
+13604,Course A ancienne,9/3/2008,Challenge PACA - Longue distance,13,https://example.org/a
+13604,Course B,24/03/2013,PAOT,13,https://example.org/b
+13604,Course C récente,2025-03-16,Challenge PACA - Chpt Ligue MD,13,https://example.org/c
+13604,Course D,19/11/2016,Trail orientation,13,
+13604,"Course E, avec virgule",05/02/2023,Départementale,13,https://example.org/e
+12150,"<img src=x onerror=""window.__xss=1"">",07/06/2026,Challenge 06,6,javascript:window.__xss=2
+,Course sans carte,01/01/2020,PAOT,13,
