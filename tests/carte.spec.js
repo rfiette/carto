@@ -126,11 +126,30 @@ test('sécurité : nom de course piégé affiché comme du texte, lien javascrip
   expect(await page.evaluate(() => window.__xss)).toBeUndefined();
 });
 
-test('tableau des courses : courses sans carte exclues, types colorés', async () => {
+test('tableau des courses : courses sans carte signalées, types colorés', async () => {
   await page.evaluate(() => naviguer('courses'));
   await expect(page.locator('#modal-title')).toHaveText('Tableau des courses');
-  await expect(page.locator('#tbody-courses tr')).toHaveCount(6);
+  await expect(page.locator('#tbody-courses tr')).toHaveCount(8);
+  await expect(page.locator('#modal-footer')).toHaveText('8 courses · 1 course sans carte associée dans la feuille (non affichée)');
   expect(await page.locator('#tbody-courses .pcourse-type.type-autre').count()).toBe(0);
+});
+
+test('CSV des courses : retour à la ligne et guillemets dans un nom', async () => {
+  const noms = await page.evaluate(() => (coursesParCarte['5273'] || []).map(c => c.nom));
+  expect(noms).toEqual(['Course "entre guillemets"', 'Course sur\ndeux lignes']);
+});
+
+test('heatmap : une carte sans course garde le même style après sélection puis désélection', async () => {
+  await page.click('#btn-heatmap');
+  const r = await page.evaluate(() => {
+    const ids = Object.keys(layerMap);
+    const sans = ids.find(k => { const p = layerMap[k].feature.properties; return !coursesParCarte[p.numero] && !coursesParCarte[p.id_ffco]; });
+    const avant = { ...layerMap[sans].options };
+    select(sans); select(ids.find(k => k !== sans)); map.closePopup();
+    const apres = layerMap[sans].options;
+    return ['color', 'fillOpacity', 'weight', 'opacity', 'dashArray'].map(k => [avant[k], apres[k]]);
+  });
+  r.forEach(([a, b]) => expect(b).toEqual(a));
 });
 
 test('cartes superposées : liste de choix, puis ouverture de la carte choisie', async () => {

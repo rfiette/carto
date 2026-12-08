@@ -720,7 +720,7 @@ function creerCalquesObs(){
   const vis=new Set(filtrees.map(x=>x.properties._uid));
   f.forEach(x=>{const l=layerMap[x.properties._uid];const el=l&&l.getElement?.();if(!el)return;
     l._vis=vis.has(x.properties._uid);el.style.display=l._vis?'':'none';
-    if(heatmapActif)appliquerHeatmapLayer(l);});
+    });
 }
 async function chargerObsDept(dept){
   try{
@@ -774,6 +774,7 @@ function ajouterLayers(features){
   if(!geoLayer)geoLayer=L.geoJSON([],{style:f=>sb(f),onEachFeature:bind}).addTo(map);
   const news=features.filter(f=>f.geometry&&!layerMap[f.properties._uid]);
   if(news.length)geoLayer.addData({type:"FeatureCollection",features:news});
+  if(heatmapActif){const max=heatmapMax();news.forEach(f=>{const l=layerMap[f.properties._uid];if(l)l.setStyle(styleHeatmap(f.properties,max));});}
 }
 function bind(feature,layer){
   const p=feature.properties;
@@ -906,28 +907,29 @@ function popup(p){
 
 // ── COURSES (Google Sheets) ──────────────────────────────────────────────────
 const SHEETS_URL="https://docs.google.com/spreadsheets/d/e/2PACX-1vQhqFcBzhbCxSUpxHoRj_-fBxYtO-iSyrSXf8OMegz23F2ggaWpARJEftWAMCC-LFX6R5vUIF6Uxog5/pub?gid=0&single=true&output=csv";
-let coursesParCarte={},coursesChargees=false;
+let coursesParCarte={},coursesChargees=false,coursesSansCarte=0;
 
 async function chargerCourses(){
   try{
     const r=await fetch(SHEETS_URL);
     const txt=await r.text();
-    const lines=txt.trim().split('\n');
-    if(lines.length<2)return;
-    const sep=lines[0].includes(';')?';':',';
-    const headers=lines[0].split(sep).map(h=>h.trim().replace(/^"|"$/g,'').toLowerCase());
+    const sep=txt.slice(0,txt.indexOf('\n')>0?txt.indexOf('\n'):txt.length).includes(';')?';':',';
+    const rows=parseCsv(txt,sep);
+    if(rows.length<2)return;
+    const headers=rows[0].map(h=>h.trim().toLowerCase());
     const idx={id:headers.indexOf('id_carte'),nom:headers.indexOf('nom'),date:headers.indexOf('date'),type:headers.indexOf('type'),dept:headers.indexOf('dept'),lien:headers.indexOf('lien')};
     if(idx.id===-1){console.warn('Courses: colonne id_carte manquante');return;}
-    const result={};
-    for(let i=1;i<lines.length;i++){
-      const cells=parseCsvLine(lines[i],sep);
+    const result={};let sansId=0;
+    for(let i=1;i<rows.length;i++){
+      const cells=rows[i];
+      if(cells.every(c=>!c.trim()))continue; // ligne vide
       const id=(cells[idx.id]||'').trim();
-      if(!id)continue;
+      if(!id){sansId++;continue;}
       if(!result[id])result[id]=[];
       result[id].push({nom:(cells[idx.nom]||'').trim(),date:(cells[idx.date]||'').trim(),type:(cells[idx.type]||'').trim(),dept:(cells[idx.dept]||'').trim(),lien:(cells[idx.lien]||'').trim()});
     }
     Object.keys(result).forEach(id=>{result[id].sort((a,b)=>_dateTs(b.date)-_dateTs(a.date));});
-    coursesParCarte=result;coursesChargees=true;
+    coursesParCarte=result;coursesChargees=true;coursesSansCarte=sansId;
     const total=Object.values(result).reduce((s,v)=>s+v.length,0);
     console.log('Courses chargées:',total,'sur',Object.keys(result).length,'cartes');
     // Rafraîchir la popup ouverte si besoin
@@ -941,15 +943,23 @@ async function chargerCourses(){
   }catch(e){console.warn('Courses: erreur',e);}
 }
 
-function parseCsvLine(line,sep){
-  const cells=[];let cur='',inQ=false;
-  for(let i=0;i<line.length;i++){
-    const c=line[i];
-    if(c==='"'){inQ=!inQ;}
-    else if(c===sep&&!inQ){cells.push(cur);cur='';}
-    else{cur+=c;}
+// Lecture CSV (RFC 4180) : champs entre guillemets, "" pour un guillemet, retours à la ligne dans un champ
+function parseCsv(txt,sep){
+  const rows=[];let row=[],cur='',inQ=false;
+  for(let i=0;i<txt.length;i++){
+    const c=txt[i];
+    if(inQ){
+      if(c==='"'){if(txt[i+1]==='"'){cur+='"';i++;}else inQ=false;}
+      else cur+=c;
+    }else if(c==='"')inQ=true;
+    else if(c===sep){row.push(cur);cur='';}
+    else if(c==='\n'||c==='\r'){
+      if(c==='\r'&&txt[i+1]==='\n')i++;
+      row.push(cur);rows.push(row);row=[];cur='';
+    }else cur+=c;
   }
-  cells.push(cur);return cells;
+  if(cur!==''||row.length){row.push(cur);rows.push(row);}
+  return rows;
 }
 
 function typeClass(type){
@@ -1141,8 +1151,6 @@ function filtrer(){
     else if(currentTab==='courses') renderCoursesTab();
     else renderStats();
   }
-  // Rafraîchir la heatmap si active
-  if(heatmapActif) appliquerHeatmap();
 }
 
 // Liste des cartes trouvées, affichée sous le champ de recherche
@@ -1508,7 +1516,8 @@ function renderCoursesTab(){
   });
 
   document.getElementById('modal-count').textContent=data.length+' course'+(data.length>1?'s':'');
-  document.getElementById('modal-footer').textContent=data.length+' course'+(data.length>1?'s':'');
+  document.getElementById('modal-footer').textContent=data.length+' course'+(data.length>1?'s':'')
+    +(coursesSansCarte?' · '+coursesSansCarte+' course'+(coursesSansCarte>1?'s':'')+' sans carte associée dans la feuille (non affichée'+(coursesSansCarte>1?'s':'')+')':'');
 
   const MAX=2000;
   document.getElementById('tbody-courses').innerHTML=data.slice(0,MAX).map(c=>{
@@ -1910,19 +1919,27 @@ function couleurHeatmap(nb, max) {
 }
 
 
+// Nombre de courses de la carte la plus utilisée (recalculé quand les courses changent)
+function heatmapMax(){
+  const v=Object.values(coursesParCarte).map(l=>l.length).filter(n=>n>0);
+  return v.length?Math.max(...v):0;
+}
+// Style heatmap d'une carte (le même partout : coloration globale et désélection)
+function styleHeatmap(p,max){
+  const nb=(coursesParCarte[p.numero]||coursesParCarte[p.id_ffco]||[]).length;
+  const col=couleurHeatmap(nb,max);
+  return {
+    color:       nb === 0 ? '#ffffff' : col,
+    fillColor:   nb === 0 ? '#ffffff' : col,
+    fillOpacity: nb === 0 ? 0.12 : 0.40,
+    weight:      nb === 0 ? 1   : 2,
+    opacity:     nb === 0 ? 0.5 : 1.0,
+    dashArray:   nb === 0 ? '4 3' : null
+  };
+}
 function appliquerHeatmapLayer(layer){
   if(!layer||!layer.feature) return;
-  const p = layer.feature.properties;
-  const nb = (coursesParCarte[p.numero]||coursesParCarte[p.id_ffco]||[]).length;
-  const valeurs = Object.values(coursesParCarte).map(v=>v.length).filter(v=>v>0);
-  const max = valeurs.length ? Math.max(...valeurs) : 0;
-  const col = couleurHeatmap(nb, max);
-  layer.setStyle({
-    color: col, fillColor: col,
-    fillOpacity: nb===0 ? 0.05 : 0.35,
-    weight: nb===0 ? 0.5 : 2,
-    opacity: nb===0 ? 0.3 : 0.9
-  });
+  layer.setStyle(styleHeatmap(layer.feature.properties,heatmapMax()));
 }
 
 function toggleHeatmap() {
@@ -1962,31 +1979,8 @@ function appliquerHeatmap() {
   document.getElementById('heatmap-sans').textContent = sansCourses;
 
   // Le masquage des cartes filtrées est géré par filtrer() ; ici on ne fait que colorer
-  eachCarteLayer(l => {
-    const p = l.feature.properties;
-    const nb = (comptage[p.numero]||comptage[p.id_ffco]||0);
-    const col = couleurHeatmap(nb, max);
-    l.setStyle({
-      color:       nb === 0 ? '#ffffff' : col,
-      fillColor:   nb === 0 ? '#ffffff' : col,
-      fillOpacity: nb === 0 ? 0.12 : 0.40,
-      weight:      nb === 0 ? 1   : 2,
-      opacity:     nb === 0 ? 0.5 : 1.0,
-      dashArray:   nb === 0 ? '4 3' : null
-    });
-  });
+  eachCarteLayer(l => l.setStyle(styleHeatmap(l.feature.properties, max)));
 }
-
-// Rafraîchir la heatmap quand les courses sont chargées
-const _origChargerCourses = typeof chargerCourses !== 'undefined' ? chargerCourses : null;
-
-
-// Wrapper pour rafraîchir heatmap après chargement des courses
-const _chargerCoursesOrig = chargerCourses;
-chargerCourses = async function() {
-  await _chargerCoursesOrig();
-  if(heatmapActif) appliquerHeatmap();
-};
 
 chargerCourses();
 init();

@@ -6,3 +6,6 @@ id_carte,nom,date,type,dept,lien
 13604,"Course E, avec virgule",05/02/2023,Départementale,13,https://example.org/e
 12150,"<img src=x onerror=""window.__xss=1"">",07/06/2026,Challenge 06,6,javascript:window.__xss=2
 ,Course sans carte,01/01/2020,PAOT,13,
+5273,"Course sur
+deux lignes",14/10/2007,Challenge PACA - Longue distance,13,https://example.org/f
+5273,"Course ""entre guillemets""",2019-05-01,PAOT,13,https://example.org/g
