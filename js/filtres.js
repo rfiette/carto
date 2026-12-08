@@ -181,6 +181,16 @@ function marquerLigneActive(uid){
   const r=document.querySelector('#liste .lrow[data-id="'+CSS.escape(uid)+'"]');
   if(r)r.classList.add('on');
 }
+// Clavier : flèche bas de la recherche vers la liste, puis flèches dans la liste (Entrée ouvre la carte)
+document.getElementById('search').addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){const r=document.querySelector('#liste .lrow');if(r){e.preventDefault();r.focus();}}
+});
+document.getElementById('liste').addEventListener('keydown',e=>{
+  const r=e.target.closest('.lrow');if(!r||(e.key!=='ArrowDown'&&e.key!=='ArrowUp'))return;
+  e.preventDefault();
+  const v=e.key==='ArrowDown'?r.nextElementSibling:r.previousElementSibling;
+  if(v&&v.matches('.lrow'))v.focus();else if(e.key==='ArrowUp')document.getElementById('search').focus();
+});
 document.getElementById('liste').addEventListener('click',e=>{
   const r=e.target.closest('.lrow');if(!r)return;
   toggleSidebar(false);selectZoom(r.dataset.id);

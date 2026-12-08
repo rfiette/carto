@@ -21,6 +21,7 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 | `miniatures/` | Aperçus des cartes (département 13 pour l'instant) |
 | `tests/` | Tests automatiques (Playwright) |
 | `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Icône du site (« Repère ») |
+| `img/apercu.png` | Image d'aperçu quand le lien est partagé (1200 × 630) |
 
 Les courses viennent d'une feuille Google publiée en CSV (`SHEETS_URL` dans `index.html`) ;
 la saisie admin écrit dans cette feuille via l'API Google Sheets. Elle est **désactivée pour le moment**
@@ -35,7 +36,7 @@ l'ancienne version en cache quelques minutes. Un test vérifie que les numéros 
 ## Tests automatiques
 
 Ils ouvrent le vrai site dans Chromium (ordinateur et mobile) et vérifient notamment :
-chargement et compteurs, recherche, liste et tri, fiche, thème jour/nuit, filtres, synchro carte ↔ tableau, stats, tri des dates des courses,
+chargement et compteurs, recherche, liste et tri, clavier, fiche, thème jour/nuit, filtres, synchro carte ↔ tableau, stats, tri des dates des courses,
 échappement HTML (sécurité), couleurs des types, cartes superposées, obsolètes, heatmap, formulaire admin.
 
 Les données de cartes utilisées sont celles du dépôt ; les courses viennent de `tests/fixtures/courses.csv`

@@ -241,14 +241,21 @@ function margesFiche(){
 function selectZoom(id){
   if(!layerMap[id])creerCalquesObs();
   const layer=layerMap[id];
-  if(!layer){ // carte sans polygone : la fiche seule
+  if(!layer){ // carte sans polygone (≈ 2 400) : fiche seule, centrée sur ses coordonnées si elle en a
     deselectionner();
-    if(parUid[id])ouvrirFiche(parUid[id].properties);
+    const f=parUid[id];if(!f)return;
+    const c=coordsCarte(f.properties);
+    if(c)map.setView(c,Math.max(map.getZoom(),13));
+    ouvrirFiche(f.properties);
     return;
   }
   select(id,{sansCentrer:true});
   const m=margesFiche();
   map.fitBounds(layer.getBounds(),{maxZoom:14,paddingTopLeft:[40,40],paddingBottomRight:[40+m.droite,40+m.bas]});
+}
+function coordsCarte(p){
+  const lat=parseFloat(String(p.latitude||'').replace(',','.')),lng=parseFloat(String(p.longitude||'').replace(',','.'));
+  return isFinite(lat)&&isFinite(lng)&&(lat||lng)?[lat,lng]:null;
 }
 function deselectionner(){
   if(!activeL)return;
@@ -300,11 +307,6 @@ function fermerFiche(){
 }
 // Contenu à jour (ex. courses arrivées après l'ouverture)
 function rafraichirFiche(){if(ficheUid&&parUid[ficheUid])document.getElementById('fiche').innerHTML=ficheHTML(parUid[ficheUid].properties);}
-document.addEventListener('keydown',e=>{
-  if(e.key!=='Escape')return;
-  if(document.querySelector('.msdrop-panel.open'))fermerDrops();
-  else if(ficheUid)fermerFiche();
-});
 
 function pRow(lbl,val){return val?'<dt>'+lbl+'</dt><dd>'+esc(val)+'</dd>':'';}
 function lienFFCO(p){return safeUrl(p.url||(p.id_ffco&&String(p.id_ffco).match(/^\d+$/)?'https://www.ffcorientation.fr/licencie/cartographie/cartotheque/'+p.id_ffco+'/':''));}
@@ -325,6 +327,7 @@ function ficheHTML(p){
     +'<div class="fiche-num">'+esc(p.numero||'')+'</div>'
     +'<h2 class="pnom">'+esc(p.nom||'—')+'</h2>'
     +'<div class="fiche-lieu">'+[p.commune,dept?(NDEPT[dept]||'')+' ('+dept+')':''].filter(Boolean).map(esc).join(' · ')+'</div>'
+    +(layerMap[p._uid]?'':'<div class="pnote">'+(coordsCarte(p)?'Pas de contour pour cette carte : position indiquée par ses coordonnées.':'Pas de contour ni de coordonnées pour cette carte : elle ne peut pas être située.')+'</div>')
     +'<div class="fiche-chiffres">'+chiffre('Échelle',p.echelle)+chiffre('Surface',p.surface_num?p.surface_num.toLocaleString('fr-FR',{maximumFractionDigits:2})+' km²':'')+chiffre('Année',p.annee)+'</div>'
     +'<dl class="fiche-dl">'
     +pRow('Niveau',p.niveau)+pRow('Format',p.format)+pRow('Cartographes',p.cartographes)

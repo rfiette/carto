@@ -18,6 +18,8 @@ test.beforeEach(async () => {
     map.closePopup();
     fermerFiche();
     fermerModalSiOuvert();
+    document.getElementById('mt-poly').value = '';
+    ['drop-niv-mt', 'drop-annee-mt'].forEach(id => setDrop(id, []));
     fermerAdmin();
     if (heatmapActif) toggleHeatmap();
     if (!showAct) toggleStatut('act', document.getElementById('p-act'));
@@ -276,4 +278,62 @@ test('admin désactivé : pas de bouton Admin, pas de saisie dans les fiches, pa
   await page.evaluate(id => selectZoom(id), await uid('13604'));
   await expect(page.locator('#fiche .pcourse-date').first()).toBeVisible(); // les courses restent affichées
   await expect(page.locator('#fiche', { hasText: 'Saisir une course' })).toHaveCount(0);
+});
+
+test('clavier : flèche bas dans la recherche puis Entrée ouvre la carte choisie', async () => {
+  await page.click('#search');
+  await page.keyboard.type('bois', { delay: 30 });
+  await expect(page.locator('#liste .lrow-nom').first()).toContainText(/bois/i);
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  const nom = (await page.locator('#liste .lrow:focus .lrow-nom').textContent()).trim();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#fiche .pnom')).toHaveText(nom);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#fiche')).not.toHaveClass(/open/);
+  await page.fill('#search', '');
+  await page.evaluate(() => filtrer());
+});
+
+test('clavier : tri et ligne du tableau au clavier, Échap ferme la fenêtre', async () => {
+  await page.evaluate(() => { naviguer('tableau'); document.getElementById('mt-poly').value = 'avec'; renderTableau(); });
+  const ligne = page.locator('#tbody tr').first();
+  await ligne.focus();
+  const nom = (await ligne.locator('td').first().textContent()).trim();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#modal')).not.toHaveClass(/open/);
+  await expect(page.locator('#fiche .pnom')).toHaveText(nom);
+
+  await page.evaluate(() => naviguer('tableau'));
+  await page.locator('#view-tableau th', { hasText: 'Année' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#view-tableau th', { hasText: 'Année' })).toHaveClass(/sort-asc/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#modal')).not.toHaveClass(/open/);
+});
+
+test('souris : clic sur une ligne du tableau et du top 10 des stats ouvre la carte', async () => {
+  await page.evaluate(() => { naviguer('tableau'); document.getElementById('mt-poly').value = 'avec'; renderTableau(); });
+  const ligne = page.locator('#tbody tr').first();
+  const nom = (await ligne.locator('td').first().textContent()).trim();
+  await ligne.click();
+  await expect(page.locator('#modal')).not.toHaveClass(/open/);
+  await expect(page.locator('#fiche .pnom')).toHaveText(nom);
+
+  await page.evaluate(() => { fermerFiche(); naviguer('stats'); });
+  const top = page.locator('#stats-content tr[role="button"]').first();
+  const nomTop = (await top.locator('td').first().textContent()).trim();
+  await top.click();
+  await expect(page.locator('#fiche .pnom')).toHaveText(nomTop);
+});
+
+test('carte sans contour : fiche ouverte à ses coordonnées avec une mention', async () => {
+  await page.evaluate(() => { naviguer('tableau'); document.getElementById('mt-poly').value = 'sans'; renderTableau(); });
+  const r = await page.evaluate(() => {
+    const f = _tableauData.find(x => parseFloat(x.properties.latitude) && x.properties.nom);
+    return { nom: f.properties.nom, uid: f.properties._uid };
+  });
+  await page.evaluate(uid => { fermerModal(); selectZoom(uid); }, r.uid);
+  await expect(page.locator('#fiche .pnote')).toContainText('Pas de contour');
+  await expect(page.locator('#fiche .pnom')).toHaveText(r.nom);
 });

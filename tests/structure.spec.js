@@ -22,3 +22,10 @@ test('js/ : aucun fichier oublié dans index.html', () => {
   const references = new Set(locaux.map(l => l.fichier));
   for (const f of fs.readdirSync(path.join(ROOT, 'js'))) expect(references.has('js/' + f), 'js/' + f).toBe(true);
 });
+
+test('index.html : description et aperçu de partage (image présente)', () => {
+  for (const m of ['name="description"', 'property="og:title"', 'property="og:description"', 'property="og:image"', 'rel="icon"'])
+    expect(html, m).toContain(m);
+  const image = html.match(/og:image" content="https:\/\/rfiette\.github\.io\/carto\/([^"]+)"/)[1];
+  expect(fs.existsSync(path.join(ROOT, image)), image).toBe(true);
+});
