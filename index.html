@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CartoCO France</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
@@ -125,9 +125,6 @@ header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:v
 .modal{background:var(--surface);border:1px solid var(--border);border-radius:10px;width:96vw;max-width:1400px;height:90vh;display:flex;flex-direction:column;overflow:hidden;}
 .modal-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-shrink:0;}
 .modal-title{font-size:14px;font-weight:600;flex:1;}
-.mtabs{display:flex;gap:4px;}
-.mtab{padding:4px 12px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;cursor:pointer;transition:all .15s;}
-.mtab:hover,.mtab.active{border-color:var(--accent);color:var(--accent);background:rgba(61,142,240,.1);}
 .modal-close{background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;line-height:1;padding:0 4px;}
 .modal-close:hover{color:var(--text);}
 /* Filtres tableau */
@@ -268,7 +265,6 @@ header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:v
 /* Le tableau s'ouvre sous l'en-tête : mêmes boutons que sur l'accueil (ils servent d'onglets) */
 .modal-overlay{top:48px;}
 .modal{height:calc(100vh - 48px - 6vh);}
-.mtabs{display:none;}
 
 /* ── MOBILE ── */
 .mob-only{display:none;}
@@ -347,17 +343,12 @@ header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:v
     <div class="modal-header">
       <span class="modal-title" id="modal-title">Tableau</span>
       <span id="modal-count" style="font-size:11px;font-family:var(--mono);color:var(--muted)">Synchronisé avec la carte</span>
-      <div class="mtabs">
-        <button class="mtab active" id="tab-tableau" onclick="switchTab('tableau')">📊 Tableau des cartes</button>
-        <button class="mtab" id="tab-courses" onclick="switchTab('courses')">🏃 Tableau des courses</button>
-        <button class="mtab" id="tab-stats" onclick="switchTab('stats')">📈 Stats</button>
-      </div>
       <button class="modal-close" onclick="fermerModal()">×</button>
     </div>
 
     <!-- FILTRES -->
     <div class="modal-filters" id="modal-filters">
-      <input class="mfinput" id="mt-search" placeholder="🔍 Recherche…" oninput="renderTableau()">
+      <input class="mfinput" id="mt-search" placeholder="🔍 Recherche…" oninput="differer('tab',renderTableau)">
       <div class="msdrop" id="drop-ligue-mt">
         <button class="msdrop-btn" onclick="toggleDrop('drop-ligue-mt')" style="font-size:11px;padding:5px 8px;min-width:100px"><span id="drop-ligue-mt-label">Ligues</span><span class="caret">▼</span></button>
         <div class="msdrop-panel" id="drop-ligue-mt-panel">
@@ -373,7 +364,6 @@ header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:v
           <div class="msdrop-footer"><span id="drop-dept-mt-count">0 sél.</span><button onclick="clearDrop('drop-dept-mt')">Effacer</button></div>
         </div>
       </div>
-      <select class="mfsel" id="mt-dept" style="display:none"><option value="">Tous depts</option></select>
       <div class="msdrop" id="drop-spe-mt">
         <button class="msdrop-btn" onclick="toggleDrop('drop-spe-mt')"><span id="drop-spe-mt-label">Spécialités</span><span class="caret">▼</span></button>
         <div class="msdrop-panel" id="drop-spe-mt-panel">
@@ -429,7 +419,7 @@ header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:v
 
     <!-- FILTRES COURSES -->
     <div class="modal-filters" id="courses-filters" style="display:none">
-      <input class="mfinput" id="ct-search" placeholder="🔍 Recherche…" oninput="renderCoursesTab()">
+      <input class="mfinput" id="ct-search" placeholder="🔍 Recherche…" oninput="differer('courses',renderCoursesTab)">
       <select class="mfsel" id="ct-type" onchange="renderCoursesTab()">
         <option value="">Tous types</option>
       </select>
@@ -497,7 +487,7 @@ header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:v
     <div class="stop">
       <div class="sw">
         <span class="si">🔍</span>
-        <input type="text" id="search" placeholder="Nom, commune, cartographe…" autocomplete="off" oninput="filtrer()" onfocus="renderSuggestions()" onkeydown="if(event.key==='Escape')hideSuggestions()">
+        <input type="text" id="search" placeholder="Nom, commune, cartographe…" autocomplete="off" oninput="filtrerDiffere()" onfocus="renderSuggestions()" onkeydown="if(event.key==='Escape')hideSuggestions()">
         <div class="sugg" id="sugg"></div>
       </div>
       <div class="fgrp">
@@ -570,7 +560,7 @@ header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:v
 </div>
 
 <div id="mini-tooltip"><img id="mini-tooltip-img" src="" alt=""></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 const DATA_URL="./data/",MINI_URL="./miniatures/";
 // ── SÉCURITÉ : échapper tout texte venant des données (CSV FFCO, Google Sheets) avant de l'insérer en HTML
@@ -689,7 +679,6 @@ function setLoad(pct,msg){
   document.getElementById('lfill').style.width=pct+'%';
   if(msg!==undefined)document.getElementById('s-load').textContent=msg;
 }
-function getDept(p){if(p._dept)return p._dept;const m=(p.numero||'').match(/D(\d+)/);return m?m[1].padStart(2,'0'):'??';}
 function parseSurface(s){if(!s)return 0;return parseFloat(String(s).replace(',','.').replace(/[^\d.]/g,''))||0;}
 
 function indexFeature(f){
@@ -713,13 +702,26 @@ async function chargerDept(dept){
   }catch(e){return 0;}
 }
 let obsLoading=false;
+// Obsolètes : données chargées en arrière-plan (compteur, tableau, stats),
+// mais polygones créés seulement quand on les affiche ou qu'on en ouvre une
+let obsEnAttente=[];
+function creerCalquesObs(){
+  if(!obsEnAttente.length)return;
+  const f=obsEnAttente;obsEnAttente=[];
+  ajouterLayers(f);
+  // Appliquer tout de suite les filtres en cours aux nouveaux polygones
+  const vis=new Set(filtrees.map(x=>x.properties._uid));
+  f.forEach(x=>{const l=layerMap[x.properties._uid];const el=l&&l.getElement?.();if(!el)return;
+    l._vis=vis.has(x.properties._uid);el.style.display=l._vis?'':'none';
+    if(heatmapActif)appliquerHeatmapLayer(l);});
+}
 async function chargerObsDept(dept){
   try{
     const r=await fetch(DATA_URL+dept+'_obsoletes.geojson');
     if(!r.ok)return 0;
     const data=await r.json();
     data.features.forEach(f=>{f.properties._dept=dept;f.properties.obsolete=true;f.properties._uid='c'+(uidSeq++);cartes.push(f);indexFeature(f);});
-    ajouterLayers(data.features);
+    obsEnAttente.push(...data.features);
     return data.features.length;
   }catch(e){return 0;}
 }
@@ -746,10 +748,6 @@ async function chargerObs(){
   obsLoading=false;
 }
 async function init(){
-  DEPTS.forEach(d=>{
-    const o=document.createElement('option');o.value=d;o.textContent=d+' — '+(NDEPT[d]||d);
-    document.getElementById('mt-dept').appendChild(o);
-  });
   let total=0;const BATCH=8;
   for(let i=0;i<DEPTS.length;i+=BATCH){
     const batch=DEPTS.slice(i,i+BATCH);
@@ -828,6 +826,7 @@ function clicCarte(latlng,uid){
 function eachCarteLayer(fn){for(const k in layerMap)fn(layerMap[k]);}
 
 function selectZoom(id){
+  if(!layerMap[id])creerCalquesObs();
   select(id);
   const layer=layerMap[id];
   if(layer){
@@ -841,8 +840,11 @@ function select(id){
     if(heatmapActif) appliquerHeatmapLayer(activeL);
     else activeL.setStyle(sb(activeL.feature));
   }
+  if(!layerMap[id])creerCalquesObs();
   const layer=layerMap[id];if(!layer)return;
   activeL=layer;
+  // Carte masquée par les filtres (ex. obsolète ouverte depuis le tableau des courses) : l'afficher
+  if(layer._vis===false){const el=layer.getElement?.();if(el)el.style.display='';layer._vis=true;}
   if(heatmapActif){
     // Garder la couleur heatmap, juste épaissir le contour blanc
     appliquerHeatmapLayer(layer);
@@ -862,7 +864,7 @@ function pRow(lbl,val){return val?'<div><div class="pfl">'+lbl+'</div><div class
 function popup(p){
   const dept=p._dept||'',obs=p.obsolete;
   const mini=MINI_URL+(obs?dept+'_obsoletes':dept)+'/'+p.id_ffco+'.png';
-  const _ckey=p.numero||p.id_ffco;const _courses=coursesParCarte[p.numero]||coursesParCarte[p.id_ffco]||[];const nbCourses=_courses.length;
+  const _courses=coursesParCarte[p.numero]||coursesParCarte[p.id_ffco]||[];const nbCourses=_courses.length;
   const coursesLabel=coursesChargees?('Dernières courses'+(nbCourses>5?' (5/'+nbCourses+')':nbCourses>0?' ('+nbCourses+')':'')):('Dernières courses');
   return '<div class="pi">'
     +'<img class="pmini" src="'+esc(mini)+'" onerror="this.style.display=\'none\';" alt="">'
@@ -941,11 +943,15 @@ function parseCsvLine(line,sep){
 }
 
 function typeClass(type){
-  const t=(type||'').toLowerCase();
-  if(t.includes('pato')||t.includes('promo'))return 'type-pato';
-  if(t.includes('champ')||t.includes('national')||t.includes('france'))return 'type-champ';
-  if(t.includes('entr'))return 'type-entr';
-  if(t.includes('nat')||t.includes('coupe'))return 'type-nat';
+  const t=(type||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  // Championnats (y compris "Challenge PACA - Chpt Ligue …")
+  if(/chpt|champ|finale/.test(t))return 'type-champ';
+  // Challenges / circuits
+  if(/challenge|aoc|casco|co tour|coupe/.test(t))return 'type-nat';
+  // Courses départementales / promotion
+  if(/paot|pato|provom|promo|departementale/.test(t))return 'type-pato';
+  // Formats loisirs / spécifiques
+  if(/trail|raid|score|nuit|sprint|festival|entr/.test(t))return 'type-entr';
   return 'type-autre';
 }
 
@@ -1097,9 +1103,25 @@ function getFiltrees(){
   });
 }
 
+// Regroupe les appels pendant la frappe (évite de tout recalculer à chaque lettre)
+const _timers={};
+function differer(cle,fn,ms=180){clearTimeout(_timers[cle]);_timers[cle]=setTimeout(fn,ms);}
+function filtrerDiffere(){differer('carte',filtrer);}
+
 function filtrer(){
+  clearTimeout(_timers.carte);
   filtrees=getFiltrees();
-  if(geoLayer){const vis=new Set(filtrees.map(f=>f.properties._uid));eachCarteLayer(l=>{const el=l.getElement?.();if(el)el.style.display=vis.has(l.feature.properties._uid)?'':'none';});}
+  if(showObs)creerCalquesObs();
+  // Ne toucher qu'aux polygones dont la visibilité change
+  if(geoLayer){
+    const vis=new Set(filtrees.map(f=>f.properties._uid));
+    eachCarteLayer(l=>{
+      const v=vis.has(l.feature.properties._uid);
+      if(l._vis===v)return;
+      const el=l.getElement?.();if(!el)return;
+      l._vis=v;el.style.display=v?'':'none';
+    });
+  }
   document.getElementById('rcnt').textContent=filtrees.length;
   document.getElementById('rcnt-mob').textContent=filtrees.length;
   renderSuggestions();
@@ -1183,7 +1205,6 @@ function setSelectValues(id,values){
 }
 function appliquerFiltresCarteVersTableau(){
   document.getElementById('mt-search').value=document.getElementById('search').value.trim();
-  document.getElementById('mt-dept').value='';
   document.getElementById('mt-statut').value=(showAct&&!showObs)?'active':(!showAct&&showObs)?'obsolete':'';
   setDrop('drop-ligue-mt',DS['drop-ligue-sb']||[]);
   setDrop('drop-dept-mt',[...getSelectedValues('f-dept')].map(d=>d+' — '+(NDEPT[d]||d)));
@@ -1227,15 +1248,13 @@ function fermerModalSiOuvert(){
 
 function switchTab(tab){
   currentTab=tab;
+  document.getElementById('modal-title').textContent={tableau:'Tableau des cartes',courses:'Tableau des courses',stats:'Statistiques'}[tab]||'Tableau';
   document.querySelectorAll('header .hbtn[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
-  document.querySelectorAll('.mtab').forEach(t=>t.classList.remove('active'));
-  document.getElementById('tab-'+tab).classList.add('active');
   document.querySelectorAll('.modal-view').forEach(v=>v.classList.remove('active'));
   document.getElementById('view-'+tab).classList.add('active');
   document.getElementById('modal-filters').style.display=tab==='tableau'?'flex':'none';
   document.getElementById('courses-filters').style.display=tab==='courses'?'flex':'none';
   if(tab==='tableau'){
-    document.getElementById('modal-count').textContent=(filtrees.length>0?filtrees.length:cartes.length)+' cartes (depuis la carte)';
     renderTableau();
   } else if(tab==='courses'){
     initCoursesFilters();
@@ -1251,7 +1270,6 @@ function getDataTableau(){
   const q=document.getElementById('mt-search').value.toLowerCase().trim();
   // Lire les départements depuis le dropdown multi
   const selDeptMt=DS['drop-dept-mt'];
-  const dept=document.getElementById('mt-dept').value; // gardé pour compatibilité
   const statut=document.getElementById('mt-statut').value;
   const poly=document.getElementById('mt-poly').value;
   // Partir de TOUTES les cartes (inclut sans polygone) + appliquer filtres sidebar + filtres tableau
@@ -1274,7 +1292,7 @@ function getDataTableau(){
     if(selDeptMt&&selDeptMt.size>0){
       const deptCodes=new Set([...selDeptMt].map(s=>s.split(' — ')[0]));
       if(!deptCodes.has(p._dept))return false;
-    } else if(dept&&p._dept!==dept)return false;
+    }
     if(!matchDrop('drop-spe-mt',p.specialite))return false;
     if(!matchDrop('drop-ech-mt',p.echelle))return false;
     if(!matchDrop('drop-carto-mt',p.cartographes))return false;
@@ -1327,7 +1345,6 @@ function renderTableau(){
 
 function resetTableau(){
   document.getElementById('mt-search').value='';
-  document.getElementById('mt-dept').value='';
   document.getElementById('mt-statut').value='';
   document.getElementById('mt-poly').value='';
   ['drop-ligue-mt','drop-dept-mt','drop-spe-mt','drop-ech-mt','drop-niv-mt','drop-carto-mt','drop-annee-mt'].forEach(id=>clearDrop(id));
@@ -1344,7 +1361,7 @@ function barChart(data,max,color){
 
 function renderStats(){
   // Utiliser les données du tableau (déjà filtrées) ou les filtrees de la carte
-  const data=_tableauData.length>0?_tableauData:(filtrees.length>0?filtrees:cartes);
+  const data=getDataTableau(); // mêmes filtres que le tableau (synchronisés avec la carte)
   const nbActives=data.filter(f=>!f.properties.obsolete).length;
   const nbObs=data.filter(f=>f.properties.obsolete).length;
   const avecPoly=data.filter(f=>f.geometry).length;
@@ -1691,18 +1708,12 @@ function renderAdminForm(){
       <div class="admin-row">
         <div class="afield">
           <label>Date *</label>
-          <input type="date" id="a-date" value="${new Date().toISOString().split('T')[0]}">
+          <input type="date" id="a-date" value="${dateLocaleISO()}">
         </div>
         <div class="afield">
           <label>Type</label>
-          <select id="a-type">
-            <option>Championnat</option>
-            <option>Challenge PACA</option>
-            <option>Entraînement</option>
-            <option>PAOT</option>
-            <option>Course à étapes</option>
-            <option>Nationale</option>
-          </select>
+          <input type="text" id="a-type" list="a-type-list" placeholder="Choisir ou saisir un type" autocomplete="off">
+          <datalist id="a-type-list">${typesCourses().map(t=>'<option value="'+esc(t)+'">').join('')}</datalist>
         </div>
       </div>
       <div class="afield">
@@ -1719,6 +1730,17 @@ function renderAdminForm(){
       <button class="abtn abtn-cancel" onclick="fermerAdmin()">Annuler</button>
       <button class="abtn abtn-save" id="a-save-btn" onclick="sauvegarderCourse()">💾 Enregistrer</button>
     </div>`;
+}
+
+// Types déjà utilisés dans la feuille (les plus fréquents d'abord)
+function dateLocaleISO(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function typesCourses(){
+  const n={};
+  Object.values(coursesParCarte).forEach(l=>l.forEach(c=>{if(c.type)n[c.type]=(n[c.type]||0)+1;}));
+  return Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b));
 }
 
 function demanderToken(){
