@@ -180,7 +180,7 @@ test('heatmap : activée puis désactivée sans laisser de pointillés', async (
   expect(await page.evaluate(() => Object.values(layerMap).filter(l => l.options.dashArray).length)).toBe(0);
 });
 
-test('admin : types existants proposés et date du jour en heure locale', async () => {
+test('admin (code conservé, réactivable) : types existants proposés et date du jour en heure locale', async () => {
   const r = await page.evaluate(() => {
     adminToken = 'jeton-de-test';
     adminCarte = cartes[0].properties;
@@ -197,4 +197,12 @@ test('admin : types existants proposés et date du jour en heure locale', async 
   expect(r.types.sort()).toEqual(['Challenge 06', 'Challenge PACA - Chpt Ligue MD', 'Challenge PACA - Longue distance',
     'Départementale', 'PAOT', 'Trail orientation']);
   expect(r.date).toBe(r.attendu);
+});
+
+test('admin désactivé : pas de bouton Admin, pas de saisie dans les fiches, pas de script Google', async () => {
+  await expect(page.locator('#admin-btn')).toBeHidden();
+  expect(await page.locator('script[src*="accounts.google.com"]').count()).toBe(0);
+  await page.evaluate(id => selectZoom(id), await uid('13604'));
+  await expect(page.locator('.leaflet-popup .pcourse-date').first()).toBeVisible(); // les courses restent affichées
+  await expect(page.locator('.leaflet-popup', { hasText: 'Saisir une course' })).toHaveCount(0);
 });

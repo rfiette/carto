@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CartoCO France</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
 :root{
@@ -207,6 +206,7 @@ header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:v
 .pcourses-loading{font-size:11px;color:var(--muted);font-style:italic;}
 
 /* ── ADMIN ── */
+body:not(.admin-actif) .admin-btn{display:none!important;}
 .admin-btn{position:fixed;bottom:20px;right:20px;z-index:900;padding:8px 14px;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:11px;font-family:var(--mono);cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px;}
 .admin-btn:hover{border-color:var(--accent);color:var(--accent);}
 .admin-btn.logged{border-color:var(--green);color:var(--green);}
@@ -563,6 +563,13 @@ header{position:fixed;top:0;left:0;right:0;z-index:1000;height:48px;background:v
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 const DATA_URL="./data/",MINI_URL="./miniatures/";
+// ── ADMIN ── Saisie / suppression des courses (bouton « Admin », « Saisir une course » dans les fiches).
+// Désactivé pour le moment : passer à true pour le réactiver. L'affichage des courses n'est pas concerné.
+const ADMIN_ACTIF=false;
+if(ADMIN_ACTIF){
+  document.body.classList.add('admin-actif');
+  const gsi=document.createElement('script');gsi.src='https://accounts.google.com/gsi/client';gsi.async=true;document.head.appendChild(gsi);
+}
 // ── SÉCURITÉ : échapper tout texte venant des données (CSV FFCO, Google Sheets) avant de l'insérer en HTML
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 // Argument JS sûr dans un attribut onclick="f(...)"
@@ -891,7 +898,7 @@ function popup(p){
     +'<div class="pdiv"></div>'
     +'<div class="pcourses-title">'+coursesLabel+'</div>'
     +buildCoursesHTML(p.numero, p.id_ffco)
-    +'<button onclick="fermerPopupEtAdmin()" style="display:block;width:100%;margin-top:10px;padding:6px;background:rgba(61,142,240,.1);border:1px solid var(--accent);border-radius:5px;color:var(--accent);font-size:11px;cursor:pointer;font-family:var(--mono)">✏️ Saisir une course</button>'
+    +(ADMIN_ACTIF?'<button onclick="fermerPopupEtAdmin()" style="display:block;width:100%;margin-top:10px;padding:6px;background:rgba(61,142,240,.1);border:1px solid var(--accent);border-radius:5px;color:var(--accent);font-size:11px;cursor:pointer;font-family:var(--mono)">✏️ Saisir une course</button>':'')
     +'</div>';
 }
 

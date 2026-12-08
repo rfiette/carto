@@ -7,13 +7,14 @@ Tout le site tient dans `index.html` (Leaflet, sans étape de compilation).
 
 | Chemin | Rôle |
 |---|---|
-| `index.html` | Le site : carte, filtres, tableaux, stats, heatmap, saisie admin des courses |
+| `index.html` | Le site : carte, filtres, tableaux, stats, heatmap, saisie admin des courses (désactivée) |
 | `data/NN.geojson`, `data/NN_obsoletes.geojson` | Cartes actives et obsolètes par département |
 | `miniatures/` | Aperçus des cartes (département 13 pour l'instant) |
 | `tests/` | Tests automatiques (Playwright) |
 
 Les courses viennent d'une feuille Google publiée en CSV (`SHEETS_URL` dans `index.html`) ;
-la saisie admin écrit dans cette feuille via l'API Google Sheets.
+la saisie admin écrit dans cette feuille via l'API Google Sheets. Elle est **désactivée pour le moment**
+(bouton Admin et « Saisir une course » masqués) : passer `ADMIN_ACTIF` à `true` dans `index.html` pour la réactiver.
 
 ## Tests automatiques
 
