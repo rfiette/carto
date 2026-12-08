@@ -2,7 +2,6 @@ name: Déploiement fiette.fr
 
 # Déploie le site sur fiette.fr/carto par FTP, après la réussite des tests sur main.
 # Secrets requis : FTP_SERVER, FTP_USERNAME, FTP_PASSWORD
-# Variable facultative : FTP_DIR (dossier distant, par défaut « www/carto/ »)
 
 on:
   workflow_run:
@@ -31,11 +30,14 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ vars.FTP_DIR || 'www/carto/' }}
+          protocol: ftps
+          server-dir: /www/carto/
+          # Jamais envoyés, donc jamais écrasés ni supprimés sur le serveur
           exclude: |
             **/.git*
             **/.git*/**
             .github/**
+            miniatures/**
             tests/**
             node_modules/**
             package.json
