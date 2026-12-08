@@ -22,6 +22,26 @@ function texteRecherche(p){
   return p._txt||(p._txt=[p.nom,p.commune,p.cartographes,p.numero,p._dept,NDEPT[p._dept],p.annee].filter(Boolean).join(' ').toLowerCase());
 }
 
+// ── CLAVIER ──
+// Éléments cliquables qui ne sont pas des boutons (lignes de tableau, listes…) : role="button" + tabindex,
+// activables avec Entrée ou Espace
+document.addEventListener('keydown',e=>{
+  const el=e.target;
+  if((e.key==='Enter'||e.key===' ')&&el.matches&&el.matches('[role="button"]')&&!/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName)){
+    e.preventDefault();el.click();
+  }
+});
+// Échap ferme ce qui est ouvert, du plus « proche » au plus général
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(document.getElementById('sugg').classList.contains('open')){hideSuggestions();document.getElementById('search').focus();return;}
+  if(document.querySelector('.msdrop-panel.open')){document.querySelectorAll('.msdrop-panel.open').forEach(p=>{p.classList.remove('open');p.previousElementSibling?.classList.remove('open');});return;}
+  if(document.getElementById('admin-overlay').classList.contains('open')){fermerAdmin();return;}
+  if(document.getElementById('modal').classList.contains('open')){fermerModal();return;}
+  if(document.getElementById('sidebar').classList.contains('open')){toggleSidebar(false);return;}
+  map.closePopup();
+});
+
 // ── LIGUES ───────────────────────────────────────────────────────────────────
 const LIGUES = {
   "AR": {"nom": "Auvergne-Rhône-Alpes", "depts": ["01","03","07","15","26","38","42","43","63","69","73","74"]},

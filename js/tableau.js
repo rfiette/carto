@@ -139,7 +139,7 @@ function renderTableau(){
     const p=f.properties;
     const surf=p.surface_num?p.surface_num.toFixed(2)+' km²':'—';
     const miniSrc=MINI_URL+(p.obsolete?p._dept+'_obsoletes':p._dept)+'/'+p.id_ffco+'.png';
-    return '<tr data-mini="'+esc(miniSrc)+'" onclick="fermerModal();selectZoom('+jsArg(p._uid)+')">'
+    return '<tr role="button" tabindex="0" data-mini="'+esc(miniSrc)+'" onclick="fermerModal();selectZoom('+jsArg(p._uid)+')">'
       +'<td title="'+esc(p.nom)+'">'+esc(p.nom||'—')+'</td>'
       +'<td>'+esc(p._dept)+'</td>'
       +'<td>'+esc(p.specialite||'—')+'</td>'
@@ -211,7 +211,7 @@ function renderStats(){
     <div class="stat-card" style="grid-column:1/-1"><h3>Plus grandes cartes — top 10</h3>
     <table style="width:100%;font-size:11px;border-collapse:collapse">
       <tr style="font-family:var(--mono);font-size:10px;color:var(--muted)"><th style="text-align:left;padding:4px 8px">Nom</th><th>Dept</th><th>Spécialité</th><th>Année</th><th style="text-align:right">Surface</th><th>Statut</th></tr>
-      ${grandesCartes.map(f=>{const p=f.properties;return '<tr style="border-top:1px solid var(--border);cursor:pointer" onclick="fermerModal();selectZoom('+jsArg(p._uid)+')"><td style="padding:5px 8px;font-weight:500">'+esc(p.nom||'—')+'</td><td style="padding:5px 8px">'+esc(p._dept)+'</td><td style="padding:5px 8px">'+esc(p.specialite||'—')+'</td><td style="padding:5px 8px;font-family:var(--mono)">'+esc(p.annee||'—')+'</td><td style="padding:5px 8px;text-align:right;font-family:var(--mono);color:var(--accent)">'+p.surface_num.toFixed(2)+' km²</td><td style="padding:5px 8px">'+(p.obsolete?'<span class="badge-obs">Obs.</span>':'<span class="badge-act">Active</span>')+'</td></tr>';}).join('')}
+      ${grandesCartes.map(f=>{const p=f.properties;return '<tr role="button" tabindex="0" style="border-top:1px solid var(--border);cursor:pointer" onclick="fermerModal();selectZoom('+jsArg(p._uid)+')"><td style="padding:5px 8px;font-weight:500">'+esc(p.nom||'—')+'</td><td style="padding:5px 8px">'+esc(p._dept)+'</td><td style="padding:5px 8px">'+esc(p.specialite||'—')+'</td><td style="padding:5px 8px;font-family:var(--mono)">'+esc(p.annee||'—')+'</td><td style="padding:5px 8px;text-align:right;font-family:var(--mono);color:var(--accent)">'+p.surface_num.toFixed(2)+' km²</td><td style="padding:5px 8px">'+(p.obsolete?'<span class="badge-obs">Obs.</span>':'<span class="badge-act">Active</span>')+'</td></tr>';}).join('')}
     </table></div>`;
 }
 
@@ -317,7 +317,7 @@ function renderCoursesTab(){
   const MAX=2000;
   document.getElementById('tbody-courses').innerHTML=data.slice(0,MAX).map(c=>{
     const lien=safeUrl(c.lien)?'<a href="'+safeUrl(c.lien)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:var(--accent);font-size:10px;margin-left:4px">↗</a>':'';
-    return '<tr onclick="fermerModal();selectZoom('+jsArg(c._uid)+')" title="Voir sur la carte">'
+    return '<tr role="button" tabindex="0" onclick="fermerModal();selectZoom('+jsArg(c._uid)+')" title="Voir sur la carte">'
       +'<td style="font-family:var(--mono);white-space:nowrap">'+esc(_dateFmt(c.date))+'</td>'
       +'<td>'+esc(c.nom||'—')+lien+'</td>'
       +'<td><span class="pcourse-type '+typeClass(c.type)+'">'+esc(c.type||'—')+'</span></td>'

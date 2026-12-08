@@ -192,7 +192,7 @@ function clicCarte(latlng,uid){
   ici.sort((a,b)=>(a.feature.properties.surface_num||0)-(b.feature.properties.surface_num||0));
   const html='<div class="pchoix"><div class="pchoix-titre">'+ici.length+' cartes à cet endroit</div>'+
     ici.map(l=>{const p=l.feature.properties;
-      return '<div class="sugg-item'+(p.obsolete?' obs':'')+'" onclick="select('+jsArg(p._uid)+')">'+
+      return '<div class="sugg-item'+(p.obsolete?' obs':'')+'" role="button" tabindex="0" onclick="select('+jsArg(p._uid)+')">'+
         '<div class="sugg-name">'+esc(p.nom||p.numero||'—')+'</div>'+
         '<div class="sugg-meta">'+(p._dept?'<span class="tag td">'+esc(p._dept)+'</span>':'')+(p.obsolete?'<span class="tag to">obs.</span>':'')+(p.echelle?'<span class="tag te">'+esc(p.echelle)+'</span>':'')+(p.annee?'<span class="tag te">'+esc(p.annee)+'</span>':'')+(p.surface_num?'<span class="tag te">'+p.surface_num.toFixed(2)+' km²</span>':'')+'</div></div>';
     }).join('')+'</div>';
@@ -202,9 +202,23 @@ function clicCarte(latlng,uid){
 // Parcourt tous les polygones, y compris ceux masqués par les filtres
 function eachCarteLayer(fn){for(const k in layerMap)fn(layerMap[k]);}
 
+// Carte sans polygone (≈ 2 400 dans les données) : fiche ouverte à ses coordonnées, ou message si elle n'en a pas
+function ouvrirSansContour(id){
+  const f=cartes.find(x=>x.properties._uid===id);if(!f)return;
+  const p=f.properties;
+  const lat=parseFloat(String(p.latitude||'').replace(',','.')),lng=parseFloat(String(p.longitude||'').replace(',','.'));
+  const aCoord=isFinite(lat)&&isFinite(lng)&&(lat||lng);
+  const note='<div class="pnote">'+(aCoord?'📍 Pas de contour pour cette carte : position indiquée par ses coordonnées.':'Pas de contour ni de coordonnées pour cette carte : elle ne peut pas être située.')+'</div>';
+  const centre=aCoord?[lat,lng]:map.getCenter();
+  if(aCoord)map.setView(centre,Math.max(map.getZoom(),13));
+  if(activeL){activeL.setStyle(heatmapActif?styleHeatmap(activeL.feature.properties,heatmapMax()):sb(activeL.feature));activeL=null;}
+  L.popup({maxWidth:320}).setLatLng(centre).setContent(note+popup(p)).openOn(map);
+}
+
 function selectZoom(id){
   if(!layerMap[id])creerCalquesObs();
-  const layer=layerMap[id];if(!layer)return;
+  const layer=layerMap[id];
+  if(!layer){ouvrirSansContour(id);return;}
   // Sélectionner sans recentrer ni ouvrir : un recentrage suivi du zoom décalait la fiche hors de l'écran
   select(id,{sansOuvrir:true});
   let ouverte=false;

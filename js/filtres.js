@@ -164,11 +164,11 @@ function filtrer(){
 // Liste des cartes trouvées, affichée sous le champ de recherche
 function renderSuggestions(){
   const box=document.getElementById('sugg'),inp=document.getElementById('search');
-  if(!inp.value.trim()||document.activeElement!==inp){hideSuggestions();return;}
+  if(!inp.value.trim()||(document.activeElement!==inp&&!box.contains(document.activeElement))){hideSuggestions();return;}
   const MAX=50;
   box.innerHTML=filtrees.length?filtrees.slice(0,MAX).map(f=>{
     const p=f.properties;
-    return '<div class="sugg-item'+(p.obsolete?' obs':'')+'" data-id="'+esc(p._uid)+'">'+
+    return '<div class="sugg-item'+(p.obsolete?' obs':'')+'" role="button" tabindex="0" data-id="'+esc(p._uid)+'">'+
       '<div class="sugg-name">'+esc(p.nom||p.id_ffco)+'</div>'+
       '<div class="sugg-meta">'+(p._dept?'<span class="tag td">'+esc(p._dept)+'</span>':'')+(p.obsolete?'<span class="tag to">obs.</span>':'')+(p.echelle?'<span class="tag te">'+esc(p.echelle)+'</span>':'')+(p.annee?'<span class="tag te">'+esc(p.annee)+'</span>':'')+'</div></div>';
   }).join('')+(filtrees.length>MAX?'<div class="sugg-more">+'+(filtrees.length-MAX)+' autres — affinez la recherche</div>':'')
@@ -185,11 +185,29 @@ function toggleSidebar(open){
   if(!open)document.getElementById('search').blur();
 }
 function hideSuggestions(){document.getElementById('sugg').classList.remove('open');}
+function choisirSuggestion(it){hideSuggestions();toggleSidebar(false);selectZoom(it.dataset.id);}
+// Souris : mousedown (avant que le champ perde le focus)
 document.getElementById('sugg').addEventListener('mousedown',e=>{
   const it=e.target.closest('.sugg-item');if(!it)return;
-  e.preventDefault();hideSuggestions();toggleSidebar(false);selectZoom(it.dataset.id);
+  e.preventDefault();choisirSuggestion(it);
 });
-document.getElementById('search').addEventListener('blur',hideSuggestions);
+// Clavier : Entrée/Espace sur un résultat (clic généré, sans souris : detail === 0)
+document.getElementById('sugg').addEventListener('click',e=>{
+  const it=e.target.closest('.sugg-item');if(it&&e.detail===0)choisirSuggestion(it);
+});
+// Flèches : du champ vers la liste et dans la liste
+document.getElementById('search').addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'){const first=document.querySelector('#sugg.open .sugg-item');if(first){e.preventDefault();first.focus();}}
+});
+document.getElementById('sugg').addEventListener('keydown',e=>{
+  const it=e.target.closest('.sugg-item');if(!it)return;
+  if(e.key==='ArrowDown'){e.preventDefault();(it.nextElementSibling?.matches('.sugg-item')?it.nextElementSibling:it).focus();}
+  if(e.key==='ArrowUp'){e.preventDefault();const prev=it.previousElementSibling;(prev?.matches('.sugg-item')?prev:document.getElementById('search')).focus();}
+});
+// Ne fermer la liste que si le focus quitte à la fois le champ et la liste
+const _dansRecherche=el=>el&&(el.id==='search'||el.closest?.('#sugg'));
+document.getElementById('search').addEventListener('blur',e=>{if(!_dansRecherche(e.relatedTarget))hideSuggestions();});
+document.getElementById('sugg').addEventListener('focusout',e=>{if(!_dansRecherche(e.relatedTarget))hideSuggestions();});
 
 function toggleStatut(type,btn){
   if(type==='act'){showAct=!showAct;btn.className='pill'+(showAct?' ag':'');}

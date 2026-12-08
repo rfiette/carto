@@ -4,13 +4,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CartoCO France</title>
+<meta name="description" content="Carte interactive des cartes de course d'orientation de la cartothèque FFCO : recherche, filtres par ligue, département, spécialité, échelle, et courses organisées sur chaque carte.">
+<meta name="theme-color" content="#0e1117">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233d8ef0'/%3E%3Ctext x='16' y='21' font-family='Arial,sans-serif' font-size='14' font-weight='700' fill='white' text-anchor='middle'%3ECO%3C/text%3E%3C/svg%3E">
+<!-- Aperçu quand le lien est partagé (messageries, réseaux) -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="CartoCO France — cartothèque FFCO">
+<meta property="og:description" content="Toutes les cartes de course d'orientation de France sur une carte interactive, avec les courses organisées sur chacune.">
+<meta property="og:url" content="https://rfiette.github.io/carto/">
+<meta property="og:image" content="https://rfiette.github.io/carto/img/apercu.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-<link rel="stylesheet" href="css/style.css?v=1">
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
 <header>
   <button class="hbtn mob-only" id="btn-filtres" onclick="fermerModalSiOuvert();toggleSidebar()">☰ Filtres</button>
-  <div class="logo" onclick="fermerModalSiOuvert()" style="cursor:pointer" title="Retour à la carte">
+  <div class="logo" role="button" tabindex="0" aria-label="Retour à la carte" onclick="fermerModalSiOuvert()" style="cursor:pointer" title="Retour à la carte">
     <div class="logo-icon">CO</div>
     <div>
       <div class="logo-text">CartoCO France</div>
@@ -21,10 +34,10 @@
   <div class="hstat"><div class="dot" style="background:var(--green)"></div><span id="s-act">—</span>&nbsp;actives</div>
   <div class="hstat"><div class="dot" style="background:var(--orange)"></div><span id="s-obs">—</span>&nbsp;obsolètes</div>
   <div class="spacer"></div>
-  <button class="hbtn" data-tab="tableau" onclick="naviguer('tableau')" title="Tableau cartes">📊<span class="hlbl"> Tableau cartes</span></button>
-  <button class="hbtn" data-tab="courses" onclick="naviguer('courses')" title="Tableau courses">🏃<span class="hlbl"> Tableau courses</span></button>
-  <button class="hbtn" id="btn-heatmap" onclick="fermerModalSiOuvert();toggleHeatmap()" title="Heatmap">🔥<span class="hlbl"> Heatmap</span></button>
-  <button class="hbtn" data-tab="stats" onclick="naviguer('stats')" title="Stats">📈<span class="hlbl"> Stats</span></button>
+  <button class="hbtn" data-tab="tableau" onclick="naviguer('tableau')" title="Tableau cartes" aria-label="Tableau cartes">📊<span class="hlbl"> Tableau cartes</span></button>
+  <button class="hbtn" data-tab="courses" onclick="naviguer('courses')" title="Tableau courses" aria-label="Tableau courses">🏃<span class="hlbl"> Tableau courses</span></button>
+  <button class="hbtn" id="btn-heatmap" onclick="fermerModalSiOuvert();toggleHeatmap()" title="Heatmap" aria-label="Heatmap">🔥<span class="hlbl"> Heatmap</span></button>
+  <button class="hbtn" data-tab="stats" onclick="naviguer('stats')" title="Stats" aria-label="Stats">📈<span class="hlbl"> Stats</span></button>
   <div class="hstat" id="s-load" style="color:var(--accent)">Chargement...</div>
 </header>
 <div class="lbar"><div class="lfill" id="lfill"></div></div>
@@ -35,7 +48,7 @@
     <div class="modal-header">
       <span class="modal-title" id="modal-title">Tableau</span>
       <span id="modal-count" style="font-size:11px;font-family:var(--mono);color:var(--muted)">Synchronisé avec la carte</span>
-      <button class="modal-close" onclick="fermerModal()">×</button>
+      <button class="modal-close" onclick="fermerModal()" aria-label="Fermer">×</button>
     </div>
 
     <!-- FILTRES -->
@@ -126,18 +139,18 @@
       <div class="modal-view active" id="view-tableau">
         <table class="dtable">
           <thead><tr>
-            <th onclick="sortTableau('nom')">Nom</th>
-            <th onclick="sortTableau('_dept')">Dept</th>
-            <th onclick="sortTableau('specialite')">Spécialité</th>
-            <th onclick="sortTableau('echelle')">Échelle</th>
-            <th onclick="sortTableau('annee')">Année</th>
-            <th onclick="sortTableau('surface_num')">Surface ↕</th>
-            <th onclick="sortTableau('commune')">Commune</th>
-            <th onclick="sortTableau('cartographes')">Cartographes</th>
-            <th onclick="sortTableau('niveau')">Niveau</th>
-            <th onclick="sortTableau('format')">Format</th>
-            <th onclick="sortTableau('numero')">Numéro</th>
-            <th onclick="sortTableau('obsolete')">Statut</th>
+            <th role="button" tabindex="0" onclick="sortTableau('nom')">Nom</th>
+            <th role="button" tabindex="0" onclick="sortTableau('_dept')">Dept</th>
+            <th role="button" tabindex="0" onclick="sortTableau('specialite')">Spécialité</th>
+            <th role="button" tabindex="0" onclick="sortTableau('echelle')">Échelle</th>
+            <th role="button" tabindex="0" onclick="sortTableau('annee')">Année</th>
+            <th role="button" tabindex="0" onclick="sortTableau('surface_num')">Surface ↕</th>
+            <th role="button" tabindex="0" onclick="sortTableau('commune')">Commune</th>
+            <th role="button" tabindex="0" onclick="sortTableau('cartographes')">Cartographes</th>
+            <th role="button" tabindex="0" onclick="sortTableau('niveau')">Niveau</th>
+            <th role="button" tabindex="0" onclick="sortTableau('format')">Format</th>
+            <th role="button" tabindex="0" onclick="sortTableau('numero')">Numéro</th>
+            <th role="button" tabindex="0" onclick="sortTableau('obsolete')">Statut</th>
           </tr></thead>
           <tbody id="tbody"></tbody>
         </table>
@@ -146,11 +159,11 @@
       <div class="modal-view" id="view-courses">
         <table class="dtable">
           <thead><tr>
-            <th onclick="sortCourses('date')">Date</th>
-            <th onclick="sortCourses('nom')">Nom de la course</th>
-            <th onclick="sortCourses('type')">Type</th>
-            <th onclick="sortCourses('carte_nom')">Carte</th>
-            <th onclick="sortCourses('carte_dept')">Dept</th>
+            <th role="button" tabindex="0" onclick="sortCourses('date')">Date</th>
+            <th role="button" tabindex="0" onclick="sortCourses('nom')">Nom de la course</th>
+            <th role="button" tabindex="0" onclick="sortCourses('type')">Type</th>
+            <th role="button" tabindex="0" onclick="sortCourses('carte_nom')">Carte</th>
+            <th role="button" tabindex="0" onclick="sortCourses('carte_dept')">Dept</th>
           </tr></thead>
           <tbody id="tbody-courses"></tbody>
         </table>
@@ -179,7 +192,7 @@
     <div class="stop">
       <div class="sw">
         <span class="si">🔍</span>
-        <input type="text" id="search" placeholder="Nom, commune, cartographe…" autocomplete="off" oninput="filtrerDiffere()" onfocus="renderSuggestions()" onkeydown="if(event.key==='Escape')hideSuggestions()">
+        <input type="text" id="search" placeholder="Nom, commune, cartographe…" autocomplete="off" oninput="filtrerDiffere()" onfocus="renderSuggestions()">
         <div class="sugg" id="sugg"></div>
       </div>
       <div class="fgrp">
@@ -253,14 +266,14 @@
 
 <div id="mini-tooltip"><img id="mini-tooltip-img" src="" alt=""></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="js/commun.js?v=1"></script>
-<script src="js/carte.js?v=1"></script>
-<script src="js/courses.js?v=1"></script>
-<script src="js/filtres.js?v=1"></script>
-<script src="js/tableau.js?v=1"></script>
-<script src="js/admin.js?v=1"></script>
-<script src="js/heatmap.js?v=1"></script>
-<script src="js/main.js?v=1"></script>
+<script src="js/commun.js?v=2"></script>
+<script src="js/carte.js?v=2"></script>
+<script src="js/courses.js?v=2"></script>
+<script src="js/filtres.js?v=2"></script>
+<script src="js/tableau.js?v=2"></script>
+<script src="js/admin.js?v=2"></script>
+<script src="js/heatmap.js?v=2"></script>
+<script src="js/main.js?v=2"></script>
 
 <!-- BOUTON ADMIN -->
 <button class="admin-btn" id="admin-btn" onclick="ouvrirAdmin()">
@@ -272,7 +285,7 @@
   <div class="admin-modal">
     <div class="admin-header">
       <span class="admin-title">✏️ Saisie d'une course</span>
-      <button class="admin-close" onclick="fermerAdmin()">×</button>
+      <button class="admin-close" onclick="fermerAdmin()" aria-label="Fermer">×</button>
     </div>
     <div id="admin-body">
       <!-- Contenu injecté par JS -->
