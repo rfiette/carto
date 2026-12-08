@@ -1,6 +1,7 @@
-// Fenêtre tableau : synchro des filtres, tableau des cartes, stats, tableau des courses, export.
+// Tableaux et stats (à la place de la carte) : synchro des filtres, tableau des cartes, stats, tableau des courses, export.
 // ── MODAL ────────────────────────────────────────────────────────────────────
 function ouvrirModal(tab){
+  toggleSidebar(false);
   appliquerFiltresCarteVersTableau();
   document.getElementById('modal').classList.add('open');
   switchTab(tab||'tableau');
@@ -12,23 +13,15 @@ function ouvrirModal(tab){
 function setDrop(id,values){
   DS[id]=new Set(values);updateDropLabel(id);renderDropList(id,'');
 }
-function setSelectValues(id,values){
-  const sel=document.getElementById(id);if(!sel)return;
-  [...sel.options].forEach(o=>{o.selected=values.has(o.value);});
-}
 function appliquerFiltresCarteVersTableau(){
   document.getElementById('mt-search').value=document.getElementById('search').value.trim();
   document.getElementById('mt-statut').value=(showAct&&!showObs)?'active':(!showAct&&showObs)?'obsolete':'';
-  setDrop('drop-ligue-mt',DS['drop-ligue-sb']||[]);
-  setDrop('drop-dept-mt',[...getSelectedValues('f-dept')].map(d=>d+' — '+(NDEPT[d]||d)));
-  setDrop('drop-spe-mt',filtresSpe);
-  setDrop('drop-ech-mt',getSelectedValues('f-ech'));
-  setDrop('drop-carto-mt',getSelectedValues('f-carto'));
+  ['ligue','dept','spe','ech','carto'].forEach(k=>setDrop('drop-'+k+'-mt',DS['drop-'+k+'-sb']||[]));
 }
 
 function fermerModal(){
   document.getElementById('modal').classList.remove('open');
-  document.querySelectorAll('header .hbtn[data-tab]').forEach(b=>b.classList.remove('active'));
+  majRail('carte');
   // Appliquer les filtres tableau à la carte
   appliquerFiltresTableauVersCarte();
 }
@@ -38,18 +31,19 @@ function appliquerFiltresTableauVersCarte(){
   const statut=document.getElementById('mt-statut').value;
   showAct=statut!=='obsolete';
   showObs=statut!=='active';
-  document.getElementById('p-act').className='pill'+(showAct?' ag':'');
-  document.getElementById('p-obs').className='pill'+(showObs?' ao':'');
+  majPillsStatut();
   if(showObs&&!obsCharges)chargerObs();
-  setDrop('drop-ligue-sb',DS['drop-ligue-mt']||[]);
-  setSelectValues('f-dept',new Set([...(DS['drop-dept-mt']||[])].map(v=>v.split(' — ')[0])));
-  filtresSpe=new Set(DS['drop-spe-mt']||[]);
-  document.querySelectorAll('#p-spe .pill').forEach(el=>el.className='pill'+(filtresSpe.has(el.getAttribute('data-spe'))?' aa':''));
-  setSelectValues('f-ech',new Set(DS['drop-ech-mt']||[]));
-  setSelectValues('f-carto',new Set(DS['drop-carto-mt']||[]));
+  ['ligue','dept','spe','ech','carto'].forEach(k=>setDrop('drop-'+k+'-sb',DS['drop-'+k+'-mt']||[]));
   filtrer();
 }
-// Boutons de l'en-tête : ouvrir le tableau, ou changer d'onglet s'il est déjà ouvert
+// Menu vertical : onglet actif
+function majRail(tab){
+  document.querySelectorAll('.rail [data-tab]').forEach(b=>{
+    const on=b.dataset.tab===tab;b.classList.toggle('active',on);
+    if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
+  });
+}
+// Menu : ouvrir le tableau, ou changer d'onglet s'il est déjà ouvert (re-cliquer l'onglet actif revient à la carte)
 function naviguer(tab){
   if(document.getElementById('modal').classList.contains('open')){
     if(currentTab===tab)fermerModal();else switchTab(tab);
@@ -62,7 +56,7 @@ function fermerModalSiOuvert(){
 function switchTab(tab){
   currentTab=tab;
   document.getElementById('modal-title').textContent={tableau:'Tableau des cartes',courses:'Tableau des courses',stats:'Statistiques'}[tab]||'Tableau';
-  document.querySelectorAll('header .hbtn[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
+  majRail(tab);
   document.querySelectorAll('.modal-view').forEach(v=>v.classList.remove('active'));
   document.getElementById('view-'+tab).classList.add('active');
   document.getElementById('modal-filters').style.display=tab==='tableau'?'flex':'none';
@@ -288,7 +282,7 @@ function sortCourses(col){
 
 function renderCoursesTab(){
   if(!coursesChargees){
-    document.getElementById('tbody-courses').innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);font-style:italic">⏳ Chargement des courses…</td></tr>';
+    document.getElementById('tbody-courses').innerHTML='<tr><td colspan="5" style="padding:20px;text-align:center;color:var(--muted);font-style:italic">Chargement des courses…</td></tr>';
     document.getElementById('modal-count').textContent='—';
     return;
   }
@@ -341,7 +335,9 @@ function exportCSV(){
   const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent('\uFEFF'+hdrs.join(';')+'\n'+rows.join('\n'));a.download='cartes_co.csv';a.click();
 }
 
-document.getElementById('modal').addEventListener('click',e=>{if(e.target===document.getElementById('modal'))fermerModal();});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!document.querySelector('.msdrop-panel.open')&&document.getElementById('modal').classList.contains('open'))fermerModal();
+});
 
 // ── MINIATURE TOOLTIP TABLEAU ─────────────────────────────────────────────────
 (function(){

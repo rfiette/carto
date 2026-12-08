@@ -19,8 +19,8 @@ async function ouvrirSite(page) {
   // Courses : fichier de test au lieu de la feuille Google publiée
   await page.route('https://docs.google.com/spreadsheets/**', route =>
     route.fulfill({ path: COURSES_FIXTURE, contentType: 'text/csv; charset=utf-8' }));
-  // Inutile pour les tests (et plus rapide sans) : tuiles de fond et connexion Google
-  await page.route(/(arcgisonline\.com|tile\.openstreetmap\.org|basemaps\.cartocdn\.com|accounts\.google\.com)/,
+  // Inutile pour les tests (et plus rapide sans) : tuiles de fond, polices et connexion Google
+  await page.route(/(arcgisonline\.com|tile\.openstreetmap\.org|basemaps\.cartocdn\.com|accounts\.google\.com|fonts\.googleapis\.com|fonts\.gstatic\.com)/,
     route => route.abort());
 
   await page.goto(SITE + 'index.html', { waitUntil: 'domcontentloaded' });

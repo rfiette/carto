@@ -1,15 +1,19 @@
-// Filtres du menu de gauche, listes déroulantes multi-choix, recherche, tiroir mobile.
+// Filtres (barre du haut), listes déroulantes multi-choix, recherche, liste des cartes, tiroir mobile.
 // ── DROPDOWN ENGINE ──────────────────────────────────────────────────────────
 const DS={};
-function initDrop(id,items,cb,desc){
+// keepOrder : garder l'ordre fourni (ex. échelles triées numériquement) au lieu du tri alphabétique
+function initDrop(id,items,cb,desc,keepOrder){
   if(!DS[id])DS[id]=new Set();
   const list=document.getElementById(id+'-list');if(!list)return;
-  let sorted=[...items].filter(Boolean).sort();if(desc)sorted=sorted.reverse();
+  let sorted=[...items].filter(Boolean);
+  if(!keepOrder)sorted.sort();
+  if(desc)sorted=sorted.reverse();
   list._items=sorted;list._cb=cb;
-  renderDropList(id,'');updateDropLabel(id);
+  renderDropList(id,list._q||'');updateDropLabel(id);
 }
 function renderDropList(id,q){
   const list=document.getElementById(id+'-list');if(!list)return;
+  list._q=q;
   const f=q?list._items.filter(v=>v.toLowerCase().includes(q.toLowerCase())):list._items;
   const html=[];
   f.forEach(v=>{
@@ -18,7 +22,7 @@ function renderDropList(id,q){
     const cbId='cb-'+id+'-'+v.length+'_'+Math.abs(v.split('').reduce((a,c)=>a+c.charCodeAt(0),0));
     html.push('<div class="msdrop-item"><input type="checkbox" id="'+cbId+'" data-dropid="'+id+'" value="'+safe+'" '+chk+' onchange="onDCEvt(this)"><label for="'+cbId+'">'+esc(v)+'</label></div>');
   });
-  list.innerHTML=html.join('');
+  list.innerHTML=html.join('')||'<div class="msdrop-vide">Aucun choix</div>';
 }
 function filterDropItems(id,q){renderDropList(id,q);}
 function onDCEvt(cb){
@@ -31,22 +35,34 @@ function onDC(id,cb){
   updateDropLabel(id);
   const list=document.getElementById(id+'-list');if(list&&list._cb)list._cb();
 }
+const DROP_LBL={'drop-ligue-sb':'Ligue','drop-dept-sb':'Département','drop-spe-sb':'Spécialité','drop-ech-sb':'Échelle','drop-carto-sb':'Cartographe',
+  'drop-ligue-mt':'Ligues','drop-dept-mt':'Tous depts','drop-spe-mt':'Spécialités','drop-ech-mt':'Échelles','drop-niv-mt':'Niveaux','drop-carto-mt':'Cartographes','drop-annee-mt':'Années'};
 function updateDropLabel(id){
   const n=DS[id]?DS[id].size:0;
-  const defLbl={'drop-ligue-mt':'Toutes (ligues)','drop-dept-mt':'Tous (dpts)','drop-spe-mt':'Spécialités','drop-ech-mt':'Échelles','drop-niv-mt':'Niveaux','drop-carto-mt':'Cartographes','drop-annee-mt':'Années'}[id]||'Tous';
-  const lbl=document.getElementById(id+'-label');if(lbl)lbl.textContent=n?n+' sél.':defLbl;
+  const base=DROP_LBL[id]||'Tous';
+  // Un seul choix : on l'affiche (ex. « 13 — Bouches-du-Rhône ») ; plusieurs : leur nombre
+  const lbl=document.getElementById(id+'-label');if(lbl)lbl.textContent=n===1?[...DS[id]][0]:n?base+' · '+n:base;
   const cnt=document.getElementById(id+'-count');if(cnt)cnt.textContent=n+' sél.';
   const btn=document.querySelector('#'+id+'>.msdrop-btn');if(btn)btn.classList.toggle('sel',n>0);
 }
+// Vider une liste sans relancer le filtrage (on filtre une seule fois après)
+function viderDrop(id){DS[id]=new Set();renderDropList(id,'');updateDropLabel(id);}
 function clearDrop(id){
-  DS[id]=new Set();renderDropList(id,'');updateDropLabel(id);
+  viderDrop(id);
   const list=document.getElementById(id+'-list');if(list&&list._cb)list._cb();
+}
+function fermerDrops(){
+  document.querySelectorAll('.msdrop-panel.open').forEach(p=>{p.classList.remove('open');const b=p.previousElementSibling;if(b){b.classList.remove('open');b.setAttribute('aria-expanded','false');}});
 }
 function toggleDrop(id){
   const panel=document.getElementById(id+'-panel');if(!panel)return;
   const wasOpen=panel.classList.contains('open');
-  document.querySelectorAll('.msdrop-panel.open').forEach(p=>{p.classList.remove('open');p.previousElementSibling?.classList.remove('open');});
-  if(!wasOpen){panel.classList.add('open');panel.previousElementSibling?.classList.add('open');setTimeout(()=>{const i=panel.querySelector('input[type=text]');if(i)i.focus();},50);}
+  fermerDrops();
+  if(!wasOpen){
+    panel.classList.add('open');
+    const b=panel.previousElementSibling;if(b){b.classList.add('open');b.setAttribute('aria-expanded','true');}
+    setTimeout(()=>{const i=panel.querySelector('input[type=text]');if(i)i.focus();},50);
+  }
 }
 function matchDrop(id,value){
   const sel=DS[id];if(!sel||sel.size===0)return true;
@@ -55,77 +71,40 @@ function matchDrop(id,value){
   for(const s of sel){if(vals.some(v=>v===s))return true;}
   return false;
 }
-document.addEventListener('click',e=>{
-  if(!e.target.closest('.msdrop')&&!e.target.closest('#f-carto-search'))
-    document.querySelectorAll('.msdrop-panel.open').forEach(p=>{p.classList.remove('open');p.previousElementSibling?.classList.remove('open');});
-});
+// Codes des départements choisis dans une liste « NN — Nom »
+function deptsChoisis(id){return new Set([...(DS[id]||[])].map(v=>v.split(' — ')[0]));}
+document.addEventListener('click',e=>{if(!e.target.closest('.msdrop'))fermerDrops();});
 
 // ── FILTRES ──────────────────────────────────────────────────────────────────
+function echellesTriees(){return [...echelles].filter(Boolean).sort((a,b)=>(parseInt(a.split('/')[1])||0)-(parseInt(b.split('/')[1])||0));}
 function majFiltresDyn(){
-  document.getElementById('p-spe').innerHTML=[...specialites].sort().map(s=>
-    '<button class="pill'+(filtresSpe.has(s)?' aa':'')+'" data-spe="'+esc(s)+'" onclick="toggleSpe(this)">'+esc(s)+'</button>'
-  ).join('');
-  majSelect('f-ech',new Set([...echelles].filter(Boolean).sort((a,b)=>(parseInt(a.split('/')[1])||0)-(parseInt(b.split('/')[1])||0))));
-  majSelect('f-carto',cartographes);
-  majSelectDept();
+  const deptItems=DEPTS.map(d=>d+' — '+(NDEPT[d]||d));
   majLigues();
+  initDrop('drop-dept-sb',deptItems,()=>filtrer());
+  initDrop('drop-spe-sb',specialites,()=>filtrer());
+  initDrop('drop-ech-sb',echellesTriees(),()=>filtrer(),false,true);
+  initDrop('drop-carto-sb',cartographes,()=>filtrer());
   initDrop('drop-ligue-mt', [...Object.entries(LIGUES).map(([c,l])=>c+' — '+l.nom).sort(), 'AU — Autres'], ()=>renderTableau());
-  initDrop('drop-dept-mt', new Set(DEPTS.map(d=>d+' — '+(NDEPT[d]||d))), ()=>renderTableau());
+  initDrop('drop-dept-mt',deptItems,()=>renderTableau());
   initDrop('drop-spe-mt',specialites,()=>renderTableau());
-  initDrop('drop-ech-mt',[...echelles].filter(Boolean).sort((a,b)=>(parseInt(a.split('/')[1])||0)-(parseInt(b.split('/')[1])||0)),()=>renderTableau());
+  initDrop('drop-ech-mt',echellesTriees(),()=>renderTableau(),false,true);
   initDrop('drop-niv-mt',niveaux,()=>renderTableau());
   initDrop('drop-carto-mt',cartographes,()=>renderTableau());
   initDrop('drop-annee-mt',annees,()=>renderTableau(),true);
 }
 
-function majSelectDept(){
-  const sel=document.getElementById('f-dept');if(!sel)return;
-  const prev=new Set([...sel.selectedOptions].map(o=>o.value));
-  sel.innerHTML=DEPTS.map(d=>{
-    const safe=(d+' — '+(NDEPT[d]||d)).replace(/&/g,'&amp;').replace(/"/g,'&quot;');
-    return '<option value="'+d+'"'+(prev.has(d)?' selected':'')+'>'+safe+'</option>';
-  }).join('');
-}
-function majSelect(id,items){
-  const sel=document.getElementById(id);if(!sel)return;
-  const prev=new Set([...sel.selectedOptions].map(o=>o.value));
-  sel.innerHTML=[...items].filter(Boolean).sort().map(v=>{
-    const safe=v.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
-    return '<option value="'+safe+'"'+(prev.has(v)?' selected':'')+'>'+esc(v)+'</option>';
-  }).join('');
-}
-
-function filtrerSelectOptions(selectId,q){
-  const sel=document.getElementById(selectId);if(!sel)return;
-  const lq=q.toLowerCase();
-  [...sel.options].forEach(o=>{
-    const h=(o.value+' '+o.textContent).toLowerCase();
-    o.style.display=(!lq||h.includes(lq))?'':'none';
-  });
-}
-
-function toggleSpe(btn){
-  const val=btn.getAttribute('data-spe');
-  filtresSpe.has(val)?filtresSpe.delete(val):filtresSpe.add(val);
-  document.querySelectorAll('#p-spe .pill').forEach(p=>p.className='pill'+(filtresSpe.has(p.getAttribute('data-spe'))?' aa':''));
-  filtrer();
-}
-
-function getSelectedValues(id){const sel=document.getElementById(id);if(!sel)return new Set();return new Set([...sel.selectedOptions].map(o=>o.value));}
-function matchSelect(id,value){const sel=getSelectedValues(id);if(sel.size===0)return true;if(!value)return false;const vals=value.split(/[,;]/).map(v=>v.trim());for(const s of sel){if(vals.some(v=>v===s))return true;}return false;}
-
 function getFiltrees(){
   const q=document.getElementById('search').value.toLowerCase().trim();
-  const selDepts=getSelectedValues('f-dept');
+  const selDepts=deptsChoisis('drop-dept-sb');
   return cartes.filter(f=>{
     const p=f.properties;
     if(p.obsolete&&!showObs)return false;
     if(!p.obsolete&&!showAct)return false;
     if(selDepts.size>0&&!selDepts.has(p._dept))return false;
     if(!matchLigue(p._dept))return false;
-    if(filtresSpe.size>0&&!filtresSpe.has(p.specialite))return false;
-    if(!matchSelect('f-ech',p.echelle))return false;
-    if(!matchSelect('f-carto',p.cartographes))return false;
+    if(!matchDrop('drop-spe-sb',p.specialite))return false;
+    if(!matchDrop('drop-ech-sb',p.echelle))return false;
+    if(!matchDrop('drop-carto-sb',p.cartographes))return false;
     if(q&&!texteRecherche(p).includes(q))return false;
     return true;
   });
@@ -150,10 +129,11 @@ function filtrer(){
       l._vis=v;el.style.display=v?'':'none';
     });
   }
-  document.getElementById('rcnt').textContent=filtrees.length;
-  document.getElementById('rcnt-mob').textContent=filtrees.length;
-  renderSuggestions();
-  // Si le modal tableau/stats est ouvert, le rafraîchir
+  document.getElementById('rcnt').textContent=filtrees.length.toLocaleString('fr-FR');
+  document.getElementById('rcnt-mob').textContent=filtrees.length.toLocaleString('fr-FR');
+  listeMax=LISTE_PAS;
+  renderListe();
+  // Si le tableau ou les stats sont ouverts, les rafraîchir
   if(document.getElementById('modal').classList.contains('open')){
     if(currentTab==='tableau') renderTableau();
     else if(currentTab==='courses') renderCoursesTab();
@@ -161,53 +141,77 @@ function filtrer(){
   }
 }
 
-// Liste des cartes trouvées, affichée sous le champ de recherche
-function renderSuggestions(){
-  const box=document.getElementById('sugg'),inp=document.getElementById('search');
-  if(!inp.value.trim()||document.activeElement!==inp){hideSuggestions();return;}
-  const MAX=50;
-  box.innerHTML=filtrees.length?filtrees.slice(0,MAX).map(f=>{
-    const p=f.properties;
-    return '<div class="sugg-item'+(p.obsolete?' obs':'')+'" data-id="'+esc(p._uid)+'">'+
-      '<div class="sugg-name">'+esc(p.nom||p.id_ffco)+'</div>'+
-      '<div class="sugg-meta">'+(p._dept?'<span class="tag td">'+esc(p._dept)+'</span>':'')+(p.obsolete?'<span class="tag to">obs.</span>':'')+(p.echelle?'<span class="tag te">'+esc(p.echelle)+'</span>':'')+(p.annee?'<span class="tag te">'+esc(p.annee)+'</span>':'')+'</div></div>';
-  }).join('')+(filtrees.length>MAX?'<div class="sugg-more">+'+(filtrees.length-MAX)+' autres — affinez la recherche</div>':'')
-  :'<div class="sugg-more">Aucune carte trouvée</div>';
-  box.classList.add('open');
+// ── LISTE DES CARTES (colonne de gauche) ──────────────────────────────────────
+const LISTE_PAS=200;
+let listeMax=LISTE_PAS;
+function trierListe(data){
+  const tri=document.getElementById('tri').value;
+  const lib=p=>(p.nom||p.numero||'').trim();
+  const nom=(a,b)=>lib(a.properties).localeCompare(lib(b.properties),'fr');
+  if(tri==='nom')return data.sort(nom);
+  if(tri==='surface')return data.sort((a,b)=>(b.properties.surface_num||0)-(a.properties.surface_num||0)||nom(a,b));
+  return data.sort((a,b)=>(parseInt(b.properties.annee)||0)-(parseInt(a.properties.annee)||0)||nom(a,b));
 }
-// Tiroir des filtres (mobile)
+function ligneListe(p){
+  const actif=activeL&&activeL.feature.properties._uid===p._uid;
+  const sous=[p.numero,p.commune,p._dept].filter(Boolean).map(esc).join(' · ');
+  return '<button class="lrow'+(p.obsolete?' obs':'')+(actif?' on':'')+'" data-id="'+esc(p._uid)+'">'
+    +'<span class="lrow-txt"><span class="lrow-nom">'+esc(p.nom||p.numero||'—')+'</span><span class="lrow-sous">'+sous+'</span></span>'
+    +'<span class="lrow-ech">'+esc(p.echelle||'—')+'</span>'
+    +'<span class="lrow-an">'+esc(p.annee||'—')+'</span>'
+    +'<span class="lrow-st"><span class="badge-'+(p.obsolete?'obs">Obsolète':'act">Active')+'</span></span>'
+    +'</button>';
+}
+function renderListe(){
+  const box=document.getElementById('liste');if(!box)return;
+  if(!filtrees.length){
+    box.innerHTML=cartes.length?'<div class="liste-vide"><p>Aucune carte ne correspond aux filtres.</p><button class="breset" onclick="reset()">Réinitialiser les filtres</button></div>'
+      :'<div class="liste-vide"><p>Chargement des cartes…</p></div>';
+    return;
+  }
+  const data=trierListe(filtrees.slice());
+  const reste=data.length-listeMax;
+  box.innerHTML=data.slice(0,listeMax).map(f=>ligneListe(f.properties)).join('')
+    +(reste>0?'<button class="liste-plus" onclick="listeMax+=LISTE_PAS;renderListe()">Afficher '+Math.min(reste,LISTE_PAS)+' de plus <span>('+reste.toLocaleString('fr-FR')+' restantes)</span></button>':'');
+}
+// Ligne de la carte sélectionnée surlignée dans la liste
+function marquerLigneActive(uid){
+  document.querySelectorAll('#liste .lrow.on').forEach(r=>r.classList.remove('on'));
+  if(!uid)return;
+  const r=document.querySelector('#liste .lrow[data-id="'+CSS.escape(uid)+'"]');
+  if(r)r.classList.add('on');
+}
+document.getElementById('liste').addEventListener('click',e=>{
+  const r=e.target.closest('.lrow');if(!r)return;
+  toggleSidebar(false);selectZoom(r.dataset.id);
+});
+
+// Tiroir des filtres et de la liste (mobile)
 function toggleSidebar(open){
   const sb=document.getElementById('sidebar');
   if(open===undefined)open=!sb.classList.contains('open');
   sb.classList.toggle('open',open);
   document.getElementById('sb-backdrop').classList.toggle('open',open);
-  document.getElementById('btn-filtres').classList.toggle('active',open);
+  const btn=document.getElementById('btn-filtres');
+  btn.classList.toggle('active',open);btn.setAttribute('aria-expanded',String(open));
   if(!open)document.getElementById('search').blur();
 }
-function hideSuggestions(){document.getElementById('sugg').classList.remove('open');}
-document.getElementById('sugg').addEventListener('mousedown',e=>{
-  const it=e.target.closest('.sugg-item');if(!it)return;
-  e.preventDefault();hideSuggestions();toggleSidebar(false);selectZoom(it.dataset.id);
-});
-document.getElementById('search').addEventListener('blur',hideSuggestions);
 
+function majPillsStatut(){
+  const a=document.getElementById('p-act'),o=document.getElementById('p-obs');
+  a.className='pill'+(showAct?' ag':'');a.setAttribute('aria-pressed',String(showAct));
+  o.className='pill'+(showObs?' ao':'');o.setAttribute('aria-pressed',String(showObs));
+}
 function toggleStatut(type,btn){
-  if(type==='act'){showAct=!showAct;btn.className='pill'+(showAct?' ag':'');}
-  else{showObs=!showObs;btn.className='pill'+(showObs?' ao':'');if(showObs&&!obsCharges)chargerObs();}
+  if(type==='act')showAct=!showAct;
+  else{showObs=!showObs;if(showObs&&!obsCharges)chargerObs();}
+  majPillsStatut();
   filtrer();
 }
 
 function reset(){
   document.getElementById('search').value='';
-  document.getElementById('f-dept').value='';
-  document.getElementById('f-carto-search').value='';
-  filtresSpe.clear();
-  document.querySelectorAll('#p-spe .pill').forEach(p=>p.className='pill');
-  ['f-ech','f-carto'].forEach(id=>{const sel=document.getElementById(id);if(sel)[...sel.options].forEach(o=>o.selected=false);});
-  filtrerSelectOptions('f-carto','');
-  const deptSel=document.getElementById('f-dept');if(deptSel)[...deptSel.options].forEach(o=>o.selected=false);
-  if(document.getElementById('f-dept-search'))document.getElementById('f-dept-search').value='';
-  filtrerSelectOptions('f-dept','');
-  clearDrop('drop-ligue-sb');
+  ['drop-ligue-sb','drop-dept-sb','drop-spe-sb','drop-ech-sb','drop-carto-sb'].forEach(viderDrop);
+  document.querySelectorAll('.fbar .msdrop-search input').forEach(i=>{i.value='';});
   filtrer();
 }

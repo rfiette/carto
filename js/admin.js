@@ -303,6 +303,6 @@ function showAdminMsg(msg, type){
 
 function fermerPopupEtAdmin(){
   const props = activeL ? activeL.feature.properties : null;
-  map.closePopup();
+  fermerFiche();
   ouvrirAdmin(props);
 }

@@ -40,9 +40,10 @@ function heatmapMax(){
 function styleHeatmap(p,max){
   const nb=(coursesParCarte[p.numero]||coursesParCarte[p.id_ffco]||[]).length;
   const col=couleurHeatmap(nb,max);
+  const sans=themeActuel()==='nuit'?'#ffffff':'#4A524C'; // carte sans course : visible sur fond clair comme sombre
   return {
-    color:       nb === 0 ? '#ffffff' : col,
-    fillColor:   nb === 0 ? '#ffffff' : col,
+    color:       nb === 0 ? sans : col,
+    fillColor:   nb === 0 ? sans : col,
     fillOpacity: nb === 0 ? 0.12 : 0.40,
     weight:      nb === 0 ? 1   : 2,
     opacity:     nb === 0 ? 0.5 : 1.0,
@@ -59,6 +60,7 @@ function toggleHeatmap() {
   const btn = document.getElementById('btn-heatmap');
   const legend = document.getElementById('heatmap-legend');
 
+  btn.setAttribute('aria-pressed', String(heatmapActif));
   if(heatmapActif) {
     btn.classList.add('active');
     legend.classList.add('visible');

@@ -27,10 +27,7 @@ async function chargerCourses(){
     const total=Object.values(result).reduce((s,v)=>s+v.length,0);
     console.log('Courses chargées:',total,'sur',Object.keys(result).length,'cartes');
     // Rafraîchir la popup ouverte si besoin
-    if(map._popup && activeL){
-      const p = activeL.feature.properties;
-      map._popup.setContent(popup(p));
-    }
+    rafraichirFiche();
     if(heatmapActif) appliquerHeatmap();
     // Rafraîchir le tableau des courses si ouvert
     if(currentTab==='courses') { initCoursesFilters(); renderCoursesTab(); }
@@ -70,10 +67,10 @@ function typeClass(type){
 }
 
 function buildCoursesHTML(id_carte, id_fallback){
-  if(!coursesChargees)return '<div class="pcourses-loading">⏳ Chargement des courses…</div>';
+  if(!coursesChargees)return '<div class="pcourses-loading">Chargement des courses…</div>';
   // Chercher par numero puis par id_ffco numérique
   const courses=coursesParCarte[id_carte]||(id_fallback?coursesParCarte[id_fallback]:null);
-  if(!courses||courses.length===0)return '<div class="pcourses-empty">Aucune course enregistrée.</div>';
+  if(!courses||courses.length===0)return '<div class="pcourses-empty">Aucune course référencée sur cette carte pour l\'instant.</div>';
   return courses.slice(0,5).map(c=>
     '<div class="pcourse">'
     +'<div class="pcourse-date">'+esc(_dateFmt(c.date))+'</div>'

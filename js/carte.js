@@ -1,64 +1,96 @@
-// Carte Leaflet : fonds, styles, chargement des cartes, polygones, cartes superposées, fiches.
+// Carte Leaflet : fonds, thème jour/nuit, styles, chargement des cartes, polygones, cartes superposées, fiche.
 // ── FONDS DE CARTE ──
-// CARTO exige désormais une clé API (gratuite : https://carto.com/basemaps/apikey).
-// Renseigner CARTO_KEY pour utiliser le fond CARTO ; sinon fond sombre Esri (sans clé).
+// « Plan » suit le thème : gris clair le jour, gris foncé la nuit (Esri, sans clé).
+// CARTO exige une clé API (gratuite : https://carto.com/basemaps/apikey) : si CARTO_KEY est renseignée, on l'utilise.
 const CARTO_KEY='';
+const esri=n=>'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/'+n+'/MapServer/tile/{z}/{y}/{x}';
+const carto=n=>L.tileLayer('https://{s}.basemaps.cartocdn.com/'+n+'/{z}/{x}/{y}{r}.png?key='+CARTO_KEY,{attribution:'© OSM © CARTO',subdomains:'abcd',maxZoom:19});
+const PLAN={
+  jour: CARTO_KEY ? {base:carto('light_all'),labels:null}
+    : {base:L.tileLayer(esri('World_Light_Gray_Base'),{attribution:'© Esri',maxZoom:16}),labels:L.tileLayer(esri('World_Light_Gray_Reference'),{maxZoom:16})},
+  nuit: CARTO_KEY ? {base:carto('dark_all'),labels:null}
+    : {base:L.tileLayer(esri('World_Dark_Gray_Base'),{attribution:'© Esri',maxZoom:16}),labels:L.tileLayer(esri('World_Dark_Gray_Reference'),{maxZoom:16})},
+};
 const LAYERS={
-  dark:   CARTO_KEY
-    ? L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png?key='+CARTO_KEY,{attribution:'© OSM © CARTO',subdomains:'abcd',maxZoom:19})
-    : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:16}),
   osm:    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}),
   aerial: L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:19}),
 };
-// Overlay noms de villes (langue locale = français en France) — utilisé sur dark et aerial
+// Noms de villes par-dessus la photo aérienne (langue locale = français en France)
 const cityLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{attribution:'© Esri',maxZoom:19,opacity:0.9});
-// Libellés du fond sombre Esri (le fond CARTO dark_all les inclut déjà)
-const darkLabels = CARTO_KEY ? null : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16});
-let currentBaseLayer=LAYERS.dark;
+let fondActuel='plan';
 
 const map=L.map('map',{zoomControl:false}).setView([46.5,2.5],6);
-LAYERS.dark.addTo(map);
-if(darkLabels)darkLabels.addTo(map);
-L.control.zoom({position:'bottomright'}).addTo(map);
+L.control.zoom({position:'topleft'}).addTo(map);
 
-// Déplacer le sélecteur dans le conteneur map Leaflet
-map.getContainer().appendChild(document.getElementById('layer-ctrl'));
-document.getElementById('layer-ctrl').style.position='absolute';
+// Les éléments posés sur la carte (fiche, heatmap, fonds) ne doivent pas la faire bouger
+['fiche','btn-heatmap','heatmap-legend','layer-ctrl'].forEach(id=>{
+  const el=document.getElementById(id);
+  L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);
+});
 
-function setLayer(name,btn){
-  map.removeLayer(currentBaseLayer);
-  if(map.hasLayer(cityLabels))map.removeLayer(cityLabels);
-  if(darkLabels&&map.hasLayer(darkLabels))map.removeLayer(darkLabels);
-  currentBaseLayer=LAYERS[name];
-  currentBaseLayer.addTo(map);
-  currentBaseLayer.bringToBack();
-  if(name==='aerial'){cityLabels.addTo(map);}
-  if(name==='dark'&&darkLabels){darkLabels.addTo(map);}
+function themeActuel(){return document.documentElement.dataset.theme==='nuit'?'nuit':'jour';}
+function appliquerFond(){
+  [PLAN.jour.base,PLAN.jour.labels,PLAN.nuit.base,PLAN.nuit.labels,LAYERS.osm,LAYERS.aerial,cityLabels]
+    .forEach(l=>{if(l&&map.hasLayer(l))map.removeLayer(l);});
+  const fond=fondActuel==='plan'?PLAN[themeActuel()]:{base:LAYERS[fondActuel],labels:fondActuel==='aerial'?cityLabels:null};
+  fond.base.addTo(map);fond.base.bringToBack();
+  if(fond.labels)fond.labels.addTo(map);
   if(geoLayer)geoLayer.bringToFront();
-  document.querySelectorAll('.layer-btn').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
+}
+function setLayer(name){
+  if(name!=='plan'&&!LAYERS[name])return;
+  fondActuel=name;
+  appliquerFond();
+  document.querySelectorAll('.layer-btn').forEach(b=>{const on=b.dataset.fond===name;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});
 }
 
-// ── STYLES MAP ──
-const sA={color:"#3d8ef0",fillColor:"#3d8ef0",fillOpacity:.12,weight:1.5,opacity:.7,dashArray:null};
-const sO={color:"#f0a13d",fillColor:"#f0a13d",fillOpacity:.12,weight:1.5,opacity:.7,dashArray:null};
-const sAH={...sA,fillOpacity:.25,weight:2.5,opacity:1};
-const sOH={...sO,fillOpacity:.25,weight:2.5,opacity:1};
-const sAS={...sA,fillOpacity:.35,weight:3,opacity:1};
-const sOS={...sO,fillOpacity:.35,weight:3,opacity:1};
+// ── STYLES MAP ── (couleurs selon le thème ; obsolètes en gris)
+const COUL={jour:{act:'#D2571A',obs:'#6B736D',sel:'#7A2A05'},nuit:{act:'#F08A3C',obs:'#9AA8A1',sel:'#FFFFFF'}};
+let sA,sO,sAH,sOH,sAS,sOS;
+function majStyles(){
+  const c=COUL[themeActuel()];
+  sA={color:c.act,fillColor:c.act,fillOpacity:.14,weight:1.5,opacity:.85,dashArray:null};
+  sO={color:c.obs,fillColor:c.obs,fillOpacity:.12,weight:1.5,opacity:.8,dashArray:null};
+  sAH={...sA,fillOpacity:.28,weight:2.5,opacity:1};
+  sOH={...sO,fillOpacity:.28,weight:2.5,opacity:1};
+  sAS={...sA,fillOpacity:.4,weight:3,opacity:1,color:c.sel};
+  sOS={...sO,fillOpacity:.35,weight:3,opacity:1,color:c.sel};
+}
+majStyles();
 const sb=f=>f.properties.obsolete?sO:sA;
 const sh=f=>f.properties.obsolete?sOH:sAH;
 const ss=f=>f.properties.obsolete?sOS:sAS;
 
+// ── THÈME JOUR / NUIT ── (le thème de départ est posé dans index.html, avant l'affichage)
+function setTheme(t){
+  if(t!=='jour'&&t!=='nuit')return;
+  document.documentElement.dataset.theme=t;
+  try{localStorage.setItem('cartoco-theme',t);}catch(e){}
+  majBoutonsTheme();
+  majStyles();
+  if(fondActuel==='plan')appliquerFond();
+  if(heatmapActif)appliquerHeatmap();
+  else eachCarteLayer(l=>l.setStyle(activeL===l?ss(l.feature):sb(l.feature)));
+}
+function majBoutonsTheme(){
+  const t=themeActuel();
+  document.getElementById('btn-jour').setAttribute('aria-pressed',String(t==='jour'));
+  document.getElementById('btn-nuit').setAttribute('aria-pressed',String(t==='nuit'));
+  document.querySelector('meta[name=theme-color]').setAttribute('content',t==='nuit'?'#131917':'#FFFFFF');
+}
+majBoutonsTheme();
+appliquerFond();
+
 // ── CHARGEMENT ──
 function setLoad(pct,msg){
-  document.getElementById('lfill').style.width=pct+'%';
+  if(pct!==undefined)document.getElementById('lfill').style.width=pct+'%';
   if(msg!==undefined)document.getElementById('s-load').textContent=msg;
 }
 function parseSurface(s){if(!s)return 0;return parseFloat(String(s).replace(',','.').replace(/[^\d.]/g,''))||0;}
 
 function indexFeature(f){
   const p=f.properties;
+  parUid[p._uid]=f;
   p.surface_num=parseSurface(p.surface);
   if(p.specialite)specialites.add(p.specialite);
   if(p.echelle)echelles.add(p.echelle);
@@ -105,16 +137,15 @@ async function chargerObs(){
   if(obsCharges||obsLoading)return;
   obsLoading=true;
   try{
-    setLoad(undefined,'Obsolètes...');
+    setLoad(undefined,'Obsolètes…');
     let total=0;const BATCH=8;
     for(let i=0;i<DEPTS.length;i+=BATCH){
       const batch=DEPTS.slice(i,i+BATCH);
       const res=await Promise.all(batch.map(d=>chargerObsDept(d)));
       res.forEach(n=>{total+=n;});
-      setLoad(undefined,batch[batch.length-1]+'...(obs)');
       majFiltresDyn();filtrer();
     }
-    document.getElementById('s-obs').textContent=total;
+    document.getElementById('s-obs').textContent=total.toLocaleString('fr-FR');
     setLoad(100,'');
     obsCharges=true;
   }catch(e){
@@ -129,11 +160,11 @@ async function init(){
     const batch=DEPTS.slice(i,i+BATCH);
     const res=await Promise.all(batch.map(d=>chargerDept(d)));
     res.forEach(n=>{total+=n;});
-    setLoad(5+Math.min((i+BATCH)/DEPTS.length,1)*90,batch[batch.length-1]+'...');
+    setLoad(5+Math.min((i+BATCH)/DEPTS.length,1)*90,'Chargement… '+Math.round(Math.min((i+BATCH)/DEPTS.length,1)*100)+' %');
     majFiltresDyn();filtrer();
   }
-  document.getElementById('s-act').textContent=total;
-  setLoad(100,'');document.getElementById('s-load').textContent='';
+  document.getElementById('s-act').textContent=total.toLocaleString('fr-FR');
+  setLoad(100,'');
   // Charger les obsolètes en arrière-plan après les actives
   chargerObs();
 }
@@ -149,9 +180,6 @@ function bind(feature,layer){
   const p=feature.properties;
   layerMap[p._uid]=layer;
   layer.bindTooltip(esc(p.nom||p.id_ffco),{sticky:true});
-  // Contenu généré à l'ouverture : toujours à jour (courses chargées ou non)
-  layer.bindPopup(()=>popup(p),{maxWidth:320});
-  layer.off('click',layer._openPopup,layer); // l'ouverture au clic passe par clicCarte
   layer.on('click',e=>clicCarte(e.latlng,p._uid));
   layer.on('mouseover',()=>{
     if(heatmapActif) return; // pas de survol en mode heatmap
@@ -192,9 +220,9 @@ function clicCarte(latlng,uid){
   ici.sort((a,b)=>(a.feature.properties.surface_num||0)-(b.feature.properties.surface_num||0));
   const html='<div class="pchoix"><div class="pchoix-titre">'+ici.length+' cartes à cet endroit</div>'+
     ici.map(l=>{const p=l.feature.properties;
-      return '<div class="sugg-item'+(p.obsolete?' obs':'')+'" onclick="select('+jsArg(p._uid)+')">'+
-        '<div class="sugg-name">'+esc(p.nom||p.numero||'—')+'</div>'+
-        '<div class="sugg-meta">'+(p._dept?'<span class="tag td">'+esc(p._dept)+'</span>':'')+(p.obsolete?'<span class="tag to">obs.</span>':'')+(p.echelle?'<span class="tag te">'+esc(p.echelle)+'</span>':'')+(p.annee?'<span class="tag te">'+esc(p.annee)+'</span>':'')+(p.surface_num?'<span class="tag te">'+p.surface_num.toFixed(2)+' km²</span>':'')+'</div></div>';
+      return '<button class="sugg-item'+(p.obsolete?' obs':'')+'" onclick="select('+jsArg(p._uid)+')">'+
+        '<span class="sugg-name">'+esc(p.nom||p.numero||'—')+'</span>'+
+        '<span class="sugg-meta">'+[p._dept,p.obsolete?'obsolète':'',p.echelle,p.annee,p.surface_num?p.surface_num.toFixed(2)+' km²':''].filter(Boolean).map(esc).join(' · ')+'</span></button>';
     }).join('')+'</div>';
   L.popup({maxWidth:320,className:'popup-choix'}).setLatLng(latlng).setContent(html).openOn(map);
 }
@@ -202,72 +230,110 @@ function clicCarte(latlng,uid){
 // Parcourt tous les polygones, y compris ceux masqués par les filtres
 function eachCarteLayer(fn){for(const k in layerMap)fn(layerMap[k]);}
 
+// ── SÉLECTION ──
+// Marges à garder libres autour de la carte : la fiche couvre la droite (ordinateur) ou le bas (mobile)
+function margesFiche(){
+  const f=document.getElementById('fiche');
+  if(!f.classList.contains('open'))return {droite:0,bas:0};
+  return innerWidth>768?{droite:f.offsetWidth+16,bas:0}:{droite:0,bas:f.offsetHeight+8};
+}
+// Ouvrir une carte depuis la liste, un tableau ou la recherche : zoom dessus, fiche ouverte
 function selectZoom(id){
   if(!layerMap[id])creerCalquesObs();
-  const layer=layerMap[id];if(!layer)return;
-  // Sélectionner sans recentrer ni ouvrir : un recentrage suivi du zoom décalait la fiche hors de l'écran
-  select(id,{sansOuvrir:true});
-  let ouverte=false;
-  const ouvrir=()=>{if(ouverte||activeL!==layer)return;ouverte=true;layer.openPopup();};
-  // La fiche s'ouvre une fois le zoom terminé (Leaflet la recadre alors dans l'écran)
-  map.once('moveend',ouvrir);
-  map.fitBounds(layer.getBounds(),{maxZoom:14,padding:[40,40]});
-  setTimeout(ouvrir,1500); // filet de sécurité si aucun déplacement n'a lieu
+  const layer=layerMap[id];
+  if(!layer){ // carte sans polygone : la fiche seule
+    deselectionner();
+    if(parUid[id])ouvrirFiche(parUid[id].properties);
+    return;
+  }
+  select(id,{sansCentrer:true});
+  const m=margesFiche();
+  map.fitBounds(layer.getBounds(),{maxZoom:14,paddingTopLeft:[40,40],paddingBottomRight:[40+m.droite,40+m.bas]});
+}
+function deselectionner(){
+  if(!activeL)return;
+  if(heatmapActif) appliquerHeatmapLayer(activeL);
+  else activeL.setStyle(sb(activeL.feature));
+  activeL=null;
 }
 function select(id,opts={}){
-  if(activeL){
-    if(heatmapActif) appliquerHeatmapLayer(activeL);
-    else activeL.setStyle(sb(activeL.feature));
-  }
+  map.closePopup(); // liste de choix des cartes superposées
+  deselectionner();
   if(!layerMap[id])creerCalquesObs();
   const layer=layerMap[id];if(!layer)return;
   activeL=layer;
   // Carte masquée par les filtres (ex. obsolète ouverte depuis le tableau des courses) : l'afficher
   if(layer._vis===false){const el=layer.getElement?.();if(el)el.style.display='';layer._vis=true;}
   if(heatmapActif){
-    // Garder la couleur heatmap, juste épaissir le contour blanc
+    // Garder la couleur heatmap, juste épaissir le contour
     appliquerHeatmapLayer(layer);
     const currentColor = layer.options.color;
-    layer.setStyle({color:'#ffffff', weight:3, opacity:1,
+    layer.setStyle({color:themeActuel()==='nuit'?'#ffffff':'#1F2623', weight:3, opacity:1,
       fillColor: currentColor, fillOpacity: layer.options.fillOpacity});
   } else {
     layer.setStyle(ss(layer.feature));
   }
-  if(opts.sansOuvrir)return;
-  // Centrer sur la carte sans changer le zoom
-  map.panTo(layer.getBounds().getCenter());
-  layer.openPopup();
+  ouvrirFiche(layer.feature.properties);
+  if(opts.sansCentrer)return;
+  // Centrer la carte dans la partie visible (hors fiche), sans changer le zoom
+  const m=margesFiche(),t=map.getSize();
+  const ici=map.latLngToContainerPoint(layer.getBounds().getCenter());
+  map.panBy([ici.x-(t.x-m.droite)/2,ici.y-(t.y-m.bas)/2]);
 }
 
-// ── POPUP ──
-function pRow(lbl,val){return val?'<div><div class="pfl">'+lbl+'</div><div class="pfv">'+esc(val)+'</div></div>':'';}
-function popup(p){
+// ── FICHE ── (par-dessus la carte, à droite ; en bas sur mobile)
+let ficheUid=null;
+function ouvrirFiche(p){
+  const f=document.getElementById('fiche');
+  f.innerHTML=ficheHTML(p);
+  f.classList.add('open');
+  f.scrollTop=0;
+  ficheUid=p._uid;
+  marquerLigneActive(p._uid);
+}
+function fermerFiche(){
+  const f=document.getElementById('fiche');
+  f.classList.remove('open');f.innerHTML='';
+  ficheUid=null;
+  deselectionner();
+  marquerLigneActive(null);
+}
+// Contenu à jour (ex. courses arrivées après l'ouverture)
+function rafraichirFiche(){if(ficheUid&&parUid[ficheUid])document.getElementById('fiche').innerHTML=ficheHTML(parUid[ficheUid].properties);}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(document.querySelector('.msdrop-panel.open'))fermerDrops();
+  else if(ficheUid)fermerFiche();
+});
+
+function pRow(lbl,val){return val?'<dt>'+lbl+'</dt><dd>'+esc(val)+'</dd>':'';}
+function lienFFCO(p){return safeUrl(p.url||(p.id_ffco&&String(p.id_ffco).match(/^\d+$/)?'https://www.ffcorientation.fr/licencie/cartographie/cartotheque/'+p.id_ffco+'/':''));}
+function ficheHTML(p){
   const dept=p._dept||'',obs=p.obsolete;
   const mini=MINI_URL+(obs?dept+'_obsoletes':dept)+'/'+p.id_ffco+'.png';
-  const _courses=coursesParCarte[p.numero]||coursesParCarte[p.id_ffco]||[];const nbCourses=_courses.length;
-  const coursesLabel=coursesChargees?('Dernières courses'+(nbCourses>5?' (5/'+nbCourses+')':nbCourses>0?' ('+nbCourses+')':'')):('Dernières courses');
-  return '<div class="pi">'
-    +'<img class="pmini" src="'+esc(mini)+'" onerror="this.style.display=\'none\';" alt="">'
-    +'<div class="pnom">'+esc(p.nom||'—')+'</div>'
-    +'<div class="ptags">'
-    +'<span class="ptag" style="background:'+(obs?'rgba(240,96,96,.15)':'rgba(34,211,160,.15)')+';color:'+(obs?'var(--red)':'var(--green)')+'">'+(obs?'Obsolète':'Active')+'</span>'
-    +(dept?'<span class="ptag" style="background:rgba(61,142,240,.12);color:var(--accent)">'+esc(dept)+' — '+esc(NDEPT[dept]||'')+'</span>':'')
-    +(p.specialite?'<span class="ptag" style="background:rgba(255,255,255,.06);color:var(--muted)">'+esc(p.specialite)+'</span>':'')
-    +(p.format?'<span class="ptag" style="background:rgba(255,255,255,.06);color:var(--muted)">'+esc(p.format)+'</span>':'')
-    +'</div><div class="pdiv"></div>'
-    +'<div class="pgrid">'
-    +pRow('Numéro',p.numero)+pRow('Échelle',p.echelle)
-    +pRow('Surface',p.surface)+pRow('Année',p.annee)
-    +pRow('Commune',p.commune)+pRow('Niveau',p.niveau)
-    +'</div>'
-    +(p.cartographes?'<div style="margin-top:8px">'+pRow('Cartographes',p.cartographes)+'</div>':'')
-    +(p.contacts?'<div style="margin-top:4px">'+pRow('Contacts',p.contacts)+'</div>':'')
-    +(p.observations?'<div style="margin-top:4px">'+pRow('Observations',p.observations)+'</div>':'')
-    +(p.valide?'<div style="margin-top:4px">'+pRow('Validée',p.valide)+'</div>':'')
-    +(()=>{const u=p.url||(p.id_ffco&&String(p.id_ffco).match(/^\d+$/)?'https://www.ffcorientation.fr/licencie/cartographie/cartotheque/'+p.id_ffco+'/':'');const su=safeUrl(u);return su?'<a class="plink" href="'+su+'" target="_blank" rel="noopener">↗ Voir sur FFCO</a>':'';})()
-    +'<div class="pdiv"></div>'
-    +'<div class="pcourses-title">'+coursesLabel+'</div>'
-    +buildCoursesHTML(p.numero, p.id_ffco)
-    +(ADMIN_ACTIF?'<button onclick="fermerPopupEtAdmin()" style="display:block;width:100%;margin-top:10px;padding:6px;background:rgba(61,142,240,.1);border:1px solid var(--accent);border-radius:5px;color:var(--accent);font-size:11px;cursor:pointer;font-family:var(--mono)">✏️ Saisir une course</button>':'')
+  const nbCourses=(coursesParCarte[p.numero]||coursesParCarte[p.id_ffco]||[]).length;
+  const coursesLabel='Dernières courses'+(coursesChargees&&nbCourses>5?' (5 sur '+nbCourses+')':coursesChargees&&nbCourses>0?' ('+nbCourses+')':'');
+  const chiffre=(lbl,val)=>'<div class="fch"><div class="fch-l">'+lbl+'</div><div class="fch-v">'+esc(val||'—')+'</div></div>';
+  const lien=lienFFCO(p);
+  return '<button class="fiche-close" onclick="fermerFiche()" aria-label="Fermer la fiche">'
+      +'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>'
+    +'<img class="pmini" src="'+esc(mini)+'" onerror="this.remove()" alt="Aperçu de la carte '+esc(p.nom||'')+'">'
+    +'<div class="fiche-corps">'
+    +'<div class="ptags"><span class="badge-'+(obs?'obs">Obsolète':'act">Active')+'</span>'
+    +(p.specialite?'<span class="ptag">'+esc(p.specialite)+'</span>':'')
+    +(p.type_carte?'<span class="ptag">'+esc(p.type_carte)+'</span>':'')+'</div>'
+    +'<div class="fiche-num">'+esc(p.numero||'')+'</div>'
+    +'<h2 class="pnom">'+esc(p.nom||'—')+'</h2>'
+    +'<div class="fiche-lieu">'+[p.commune,dept?(NDEPT[dept]||'')+' ('+dept+')':''].filter(Boolean).map(esc).join(' · ')+'</div>'
+    +'<div class="fiche-chiffres">'+chiffre('Échelle',p.echelle)+chiffre('Surface',p.surface_num?p.surface_num.toLocaleString('fr-FR',{maximumFractionDigits:2})+' km²':'')+chiffre('Année',p.annee)+'</div>'
+    +'<dl class="fiche-dl">'
+    +pRow('Niveau',p.niveau)+pRow('Format',p.format)+pRow('Cartographes',p.cartographes)
+    +pRow('Base',p.base)+pRow('Propriétaire',p.proprietaire)+pRow('Contacts',p.contacts)
+    +pRow('Observations',p.observations)+pRow('Validée',p.valide)
+    +'</dl>'
+    +'<div class="pcourses"><h3 class="pcourses-title">'+coursesLabel+'</h3>'+buildCoursesHTML(p.numero, p.id_ffco)+'</div>'
+    +(lien?'<a class="btn-primary plink" href="'+lien+'" target="_blank" rel="noopener">Voir sur FFCO'
+      +'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M7 17L17 7M9 7h8v8"/></svg></a>':'')
+    +(ADMIN_ACTIF?'<button class="btn-sec" onclick="fermerPopupEtAdmin()">Saisir une course</button>':'')
     +'</div>';
 }

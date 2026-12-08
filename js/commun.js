@@ -66,7 +66,7 @@ function matchLigue(dept){
 let cartes=[],filtrees=[],activeL=null,layerMap={},geoLayer=null;
 let uidSeq=0; // _uid = clé interne unique (id_ffco n'est pas unique dans les données FFCO)
 let showAct=true,showObs=false,obsCharges=false;
-let filtresSpe=new Set();
+const parUid={}; // _uid → carte (y compris celles sans polygone)
 let specialites=new Set(),echelles=new Set(),cartographes=new Set(),niveaux=new Set(),annees=new Set();
 let sortCol='nom',sortDir=1;
 let currentTab='tableau';

@@ -7,12 +7,12 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 
 | Chemin | Rôle |
 |---|---|
-| `index.html` | Structure de la page (en-tête, menu de gauche, carte, fenêtres) |
-| `css/style.css` | Styles (ordinateur et mobile) |
+| `index.html` | Structure de la page (menu vertical Carte / Tableau / Courses / Stats, en-tête, barre de filtres, liste, carte, fiche, tableaux) |
+| `css/style.css` | Styles (ordinateur et mobile, thèmes jour et nuit) |
 | `js/commun.js` | Configuration (`ADMIN_ACTIF`, `CARTO_KEY`…), échappement HTML, départements, ligues, état |
-| `js/carte.js` | Carte Leaflet, chargement des cartes, polygones, cartes superposées, fiches |
+| `js/carte.js` | Carte Leaflet, fonds de carte, thème jour/nuit, chargement des cartes, polygones, cartes superposées, fiche flottante |
 | `js/courses.js` | Lecture de la feuille Google des courses (CSV) |
-| `js/filtres.js` | Filtres du menu de gauche, recherche, tiroir mobile |
+| `js/filtres.js` | Barre de filtres (listes à cocher), recherche, liste des cartes, tiroir mobile |
 | `js/tableau.js` | Tableau des cartes, stats, tableau des courses, synchro des filtres, export CSV |
 | `js/heatmap.js` | Heatmap des courses |
 | `js/admin.js` | Saisie admin des courses (désactivée) |
@@ -20,6 +20,7 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 | `data/NN.geojson`, `data/NN_obsoletes.geojson` | Cartes actives et obsolètes par département |
 | `miniatures/` | Aperçus des cartes (département 13 pour l'instant) |
 | `tests/` | Tests automatiques (Playwright) |
+| `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Icône du site (« Repère ») |
 
 Les courses viennent d'une feuille Google publiée en CSV (`SHEETS_URL` dans `index.html`) ;
 la saisie admin écrit dans cette feuille via l'API Google Sheets. Elle est **désactivée pour le moment**
@@ -34,7 +35,7 @@ l'ancienne version en cache quelques minutes. Un test vérifie que les numéros 
 ## Tests automatiques
 
 Ils ouvrent le vrai site dans Chromium (ordinateur et mobile) et vérifient notamment :
-chargement et compteurs, recherche, filtres, synchro carte ↔ tableau, stats, tri des dates des courses,
+chargement et compteurs, recherche, liste et tri, fiche, thème jour/nuit, filtres, synchro carte ↔ tableau, stats, tri des dates des courses,
 échappement HTML (sécurité), couleurs des types, cartes superposées, obsolètes, heatmap, formulaire admin.
 
 Les données de cartes utilisées sont celles du dépôt ; les courses viennent de `tests/fixtures/courses.csv`

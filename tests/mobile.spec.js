@@ -25,25 +25,29 @@ test('pas de défilement horizontal, filtres dans un tiroir', async () => {
 test('recherche dans le tiroir : le choix d\'une carte ferme le tiroir et ouvre une fiche lisible', async () => {
   await page.tap('#btn-filtres');
   await page.locator('#search').pressSequentially('bois', { delay: 40 });
-  const premier = page.locator('#sugg .sugg-item').first();
-  await expect(premier).toBeVisible();
+  const premier = page.locator('#liste .lrow').first();
+  await expect(premier.locator('.lrow-nom')).toContainText(/bois/i);
   await premier.tap();
   await expect(page.locator('#sidebar')).not.toHaveClass(/open/);
-  await expect(page.locator('.leaflet-popup .pnom')).toBeVisible();
-  // La fiche finit entièrement dans la largeur de l'écran
-  await page.waitForFunction(() => {
-    const r = document.querySelector('.leaflet-popup').getBoundingClientRect();
-    return r.left >= 0 && r.right <= innerWidth;
-  }, null, { timeout: 30_000 });
-  await page.evaluate(() => { map.closePopup(); reset(); });
+  await expect(page.locator('#fiche .pnom')).toBeVisible();
+  // La fiche tient entièrement dans l'écran, au-dessus des onglets
+  const r = await page.evaluate(() => {
+    const f = document.getElementById('fiche').getBoundingClientRect(), o = document.querySelector('.rail').getBoundingClientRect();
+    return { gauche: f.left, droite: f.right, bas: f.bottom, haut: f.top, onglets: o.top, largeur: innerWidth };
+  });
+  expect(r.gauche).toBeGreaterThanOrEqual(0);
+  expect(r.droite).toBeLessThanOrEqual(r.largeur);
+  expect(r.bas).toBeLessThanOrEqual(r.onglets);
+  expect(r.haut).toBeGreaterThan(0);
+  await page.evaluate(() => { fermerFiche(); reset(); });
 });
 
-test('boutons de l\'en-tête : ouvrent les tableaux, re-toucher ferme', async () => {
-  await page.tap('header [data-tab=courses]');
+test('onglets du bas : ouvrent les tableaux, re-toucher ferme', async () => {
+  await page.tap('.rail [data-tab=courses]');
   await expect(page.locator('#modal')).toHaveClass(/open/);
   await expect(page.locator('#modal-title')).toHaveText('Tableau des courses');
-  await page.tap('header [data-tab=tableau]');
+  await page.tap('.rail [data-tab=tableau]');
   await expect(page.locator('#modal-title')).toHaveText('Tableau des cartes');
-  await page.tap('header [data-tab=tableau]');
+  await page.tap('.rail [data-tab=tableau]');
   await expect(page.locator('#modal')).not.toHaveClass(/open/);
 });
