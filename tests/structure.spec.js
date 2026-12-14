@@ -29,3 +29,24 @@ test('index.html : description et aperçu de partage (image présente)', () => {
   const image = html.match(/og:image" content="https:\/\/rfiette\.github\.io\/carto\/([^"]+)"/)[1];
   expect(fs.existsSync(path.join(ROOT, image)), image).toBe(true);
 });
+
+// Éditeur (editeur/) : les modules s'importent entre eux ; chaque référence locale porte le même ?v=
+// pour qu'un visiteur ne mélange jamais des modules d'anciennes et de nouvelles versions.
+test('editeur/ : même numéro de version (?v=) sur la page et sur tous les imports de modules', () => {
+  const DOSSIER = path.join(ROOT, 'editeur');
+  const page = fs.readFileSync(path.join(DOSSIER, 'index.html'), 'utf8');
+  const refs = [...page.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)(?:\?v=([^"]*))?"/g)].map(m => ({ fichier: m[1], v: m[2], ou: 'index.html' }));
+  const modules = fs.readdirSync(path.join(DOSSIER, 'js')).filter(f => f.endsWith('.js'));
+  for (const f of modules) {
+    const src = fs.readFileSync(path.join(DOSSIER, 'js', f), 'utf8');
+    for (const m of src.matchAll(/(?:from |new URL\()'\.\/([^'?]+)(?:\?v=([^']*))?'/g)) refs.push({ fichier: 'js/' + m[1], v: m[2], ou: 'js/' + f });
+  }
+  for (const r of refs) {
+    expect(fs.existsSync(path.join(DOSSIER, r.fichier)), `${r.fichier} (dans ${r.ou})`).toBe(true);
+    expect(r.v, `${r.fichier} sans ?v= dans ${r.ou}`).toBeTruthy();
+  }
+  expect(new Set(refs.map(r => r.v)).size, 'numéros ?v= différents').toBe(1);
+  // chaque module est utilisé
+  const utilises = new Set(refs.map(r => r.fichier));
+  for (const f of modules) expect(utilises.has('js/' + f), 'js/' + f + ' jamais importé').toBe(true);
+});

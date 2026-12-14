@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Éditeur de cartes CO — CartoCO</title>
+<meta name="description" content="Dessin de cartes de course d'orientation dans le navigateur : symboles ISOM 2017-2, LiDAR HD IGN (courbes, falaises, végétation), BD TOPO et OpenStreetMap.">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/editeur.css?v=1">
+</head>
+<body>
+<header id="barre">
+  <div class="marque" title="Éditeur de cartes de course d'orientation">Éditeur&nbsp;CO</div>
+  <div class="groupe">
+    <button data-action="nouveau" title="Nouvelle carte">Nouveau</button>
+    <button data-action="ouvrir" title="Ouvrir une carte (Ctrl+O)">Ouvrir…</button>
+    <button data-action="enregistrer" title="Enregistrer la carte dans un fichier (Ctrl+S)">Enregistrer</button>
+    <div class="menu">
+      <button data-menu="exporter" aria-haspopup="true">Exporter ▾</button>
+      <div class="menu-liste" id="menu-exporter" hidden>
+        <button data-action="export-png">Image PNG géoréférencée…</button>
+        <button data-action="imprimer">Imprimer / PDF…</button>
+        <button data-action="export-geojson">GeoJSON (QGIS…)</button>
+      </div>
+    </div>
+  </div>
+  <div class="groupe">
+    <button data-action="annuler" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
+    <button data-action="retablir" title="Rétablir (Ctrl+Y)" aria-label="Rétablir">↷</button>
+  </div>
+  <div class="groupe outils" role="toolbar" aria-label="Outils">
+    <button data-outil="selection" title="Sélection et modification des sommets (V)">Sélection</button>
+    <button data-outil="dessin" title="Dessin avec le symbole choisi (D)">Dessin</button>
+    <button data-outil="rectangle" title="Rectangle : bâtiments… (R)">Rectangle</button>
+    <button data-outil="main" title="Déplacer la vue (H, ou espace + glisser)">Main</button>
+  </div>
+  <div class="groupe">
+    <label class="case" title="Accrocher aux sommets et lignes existants (Maj pour désactiver pendant le dessin)"><input type="checkbox" id="aimant" checked> Aimant</label>
+    <button data-action="cadrer" title="Voir toute la carte (F)">Tout voir</button>
+  </div>
+  <form class="groupe recherche" id="form-lieu" autocomplete="off">
+    <input type="search" id="lieu" placeholder="Aller à : commune, adresse…" aria-label="Aller à un lieu">
+    <div class="menu-liste" id="lieux" hidden></div>
+  </form>
+  <div class="groupe droite">
+    <button data-action="reglages" title="Échelle, système de coordonnées…" id="btn-reglages">1:10 000</button>
+  </div>
+</header>
+
+<main>
+  <aside id="symboles" aria-label="Symboles">
+    <input type="search" id="filtre-symboles" placeholder="Symbole : code ou nom" aria-label="Filtrer les symboles">
+    <div id="symbole-courant"></div>
+    <div id="liste-symboles"></div>
+  </aside>
+
+  <section id="zone-carte">
+    <canvas id="carte" tabindex="0" aria-label="Carte"></canvas>
+    <div id="aide-outil"></div>
+  </section>
+
+  <aside id="panneaux">
+    <nav class="onglets" role="tablist">
+      <button role="tab" data-onglet="objet" aria-selected="true">Objet</button>
+      <button role="tab" data-onglet="fonds">Fonds</button>
+      <button role="tab" data-onglet="lidar">LiDAR</button>
+      <button role="tab" data-onglet="donnees">Données</button>
+    </nav>
+
+    <div class="panneau" id="p-objet" role="tabpanel"></div>
+
+    <div class="panneau" id="p-fonds" role="tabpanel" hidden>
+      <h3>Ajouter un fond</h3>
+      <div class="ligne">
+        <select id="catalogue-wms" aria-label="Fond IGN"></select>
+        <button data-action="ajouter-wms">Ajouter</button>
+      </div>
+      <div class="ligne">
+        <button data-action="ajouter-image">Image géoréférencée…</button>
+      </div>
+      <p class="aide">Image + fichier de calage (.jgw, .pgw, .tfw) sélectionnés ensemble, ou GeoTIFF.</p>
+      <h3>Fonds</h3>
+      <div id="liste-fonds"></div>
+      <h3>Carte</h3>
+      <label class="curseur">Opacité de la carte <input type="range" id="opacite-carte" min="0" max="1" step="0.05" value="1"></label>
+    </div>
+
+    <div class="panneau" id="p-lidar" role="tabpanel" hidden>
+      <h3>Zone de travail</h3>
+      <p id="info-zone" class="aide">Aucune zone : la vue actuelle sera utilisée.</p>
+      <div class="ligne">
+        <button data-action="zone-vue">Vue actuelle</button>
+        <button data-outil="zone">Tracer…</button>
+      </div>
+
+      <h3>LiDAR HD IGN (France)</h3>
+      <div class="ligne">
+        <label>Résolution <select id="res-ign"><option value="0.5">0,5 m</option><option value="1" selected>1 m</option><option value="2">2 m</option></select></label>
+      </div>
+      <div class="ligne">
+        <label class="case"><input type="checkbox" id="ign-mnt" checked> Relief (MNT)</label>
+        <label class="case"><input type="checkbox" id="ign-mnh" checked> Végétation (MNH)</label>
+      </div>
+      <button class="principal" data-action="telecharger-lidar">Télécharger le LiDAR HD</button>
+
+      <h3>Fichiers</h3>
+      <div class="ligne">
+        <button data-action="ouvrir-laz" title="Nuages de points LiDAR (LiDAR HD IGN ou autre), projetés">Nuage LAZ / LAS…</button>
+        <button data-action="ouvrir-mnt" title="Modèle numérique de terrain">MNT GeoTIFF / ASC…</button>
+      </div>
+      <div class="ligne">
+        <label>MNT <select id="res-laz-mnt"><option value="0.5">0,5 m</option><option value="1" selected>1 m</option><option value="2">2 m</option></select></label>
+        <label>Végétation <select id="res-laz-veg"><option value="1">1 m</option><option value="2" selected>2 m</option><option value="3">3 m</option></select></label>
+      </div>
+      <div id="etat-donnees" class="aide"></div>
+
+      <h3>Relief</h3>
+      <div class="ligne">
+        <button data-action="ombrage">Ombrage</button>
+        <button data-action="pentes">Pentes fortes</button>
+      </div>
+      <div class="grille-champs">
+        <label>Équidistance (m) <input type="number" id="c-eq" value="5" min="0.5" step="0.5"></label>
+        <label>Maîtresse toutes les <input type="number" id="c-maitresse" value="5" min="2" step="1"></label>
+        <label>Lissage (m) <input type="number" id="c-lissage" value="2" min="0" step="0.5"></label>
+        <label>Longueur min. (m) <input type="number" id="c-lmin" value="15" min="0" step="5"></label>
+        <label class="case"><input type="checkbox" id="c-intercalaires"> Intercalaires</label>
+        <label class="case"><input type="checkbox" id="c-buttes" checked> Buttes / dépressions</label>
+      </div>
+      <button class="principal" data-action="courbes">Générer les courbes de niveau</button>
+      <div class="grille-champs">
+        <label>Pente min. (°) <input type="number" id="f-pente" value="55" min="30" max="85" step="1"></label>
+        <label>Hauteur min. (m) <input type="number" id="f-haut" value="1.5" min="0.5" step="0.5"></label>
+      </div>
+      <button data-action="falaises">Détecter les falaises</button>
+
+      <h3>Végétation</h3>
+      <div class="ligne">
+        <label>Source <select id="v-methode"><option value="mnh">Hauteur (MNH)</option><option value="laz">Densité (LAZ)</option></select></label>
+      </div>
+      <div id="v-classes"></div>
+      <div class="grille-champs">
+        <label>Lissage (m) <input type="number" id="v-lissage" value="2" min="0" step="0.5"></label>
+        <label>Surface min. (m²) <input type="number" id="v-aire" value="150" min="0" step="25"></label>
+      </div>
+      <div class="ligne">
+        <button data-action="vegetation-apercu">Aperçu</button>
+        <button class="principal" data-action="vegetation-vecto">Créer les surfaces</button>
+      </div>
+      <div class="ligne">
+        <button data-action="batiments-laz" title="Classe 6 des fichiers LAZ">Bâtiments (LAZ)</button>
+        <button data-action="eau-laz" title="Classe 9 des fichiers LAZ">Eau (LAZ)</button>
+      </div>
+    </div>
+
+    <div class="panneau" id="p-donnees" role="tabpanel" hidden>
+      <h3>BD TOPO IGN (France)</h3>
+      <div id="themes-bdtopo"></div>
+      <button class="principal" data-action="bdtopo">Importer dans la zone</button>
+      <h3>OpenStreetMap (monde)</h3>
+      <p class="aide">Routes, chemins, bâtiments, eau, clôtures, végétation…</p>
+      <button data-action="osm">Importer OpenStreetMap</button>
+      <h3>Fichier</h3>
+      <button data-action="ouvrir-geojson">GeoJSON…</button>
+      <p class="aide">Propriété « symbole » utilisée si présente, sinon le symbole choisi.</p>
+      <h3>Objets générés</h3>
+      <div id="liste-auto"></div>
+    </div>
+  </aside>
+</main>
+
+<footer id="statut">
+  <span id="s-coord">—</span>
+  <span id="s-alt"></span>
+  <span id="s-zoom"></span>
+  <span id="s-objets"></span>
+  <span id="s-message" role="status" aria-live="polite"></span>
+  <span id="s-progres" hidden><progress max="1" value="0"></progress> <button data-action="arreter">Arrêter</button></span>
+</footer>
+
+<dialog id="dlg-reglages">
+  <form method="dialog">
+    <h2>Réglages de la carte</h2>
+    <label>Nom <input id="r-nom" type="text"></label>
+    <label>Échelle
+      <select id="r-echelle">
+        <option value="4000">1:4 000 (sprint)</option><option value="5000">1:5 000</option><option value="7500">1:7 500</option>
+        <option value="10000">1:10 000</option><option value="15000">1:15 000</option>
+      </select>
+    </label>
+    <label>Taille des symboles
+      <select id="r-facteur"><option value="">Automatique (ISOM : 150 % en dessous de 1:15 000)</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 %</option></select>
+    </label>
+    <label>Système de coordonnées <select id="r-crs"></select></label>
+    <p class="aide">Changer de système ne reprojette pas les objets existants.</p>
+    <div class="ligne fin">
+      <button value="annuler">Annuler</button>
+      <button value="ok" class="principal">Valider</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-export">
+  <form method="dialog">
+    <h2 id="e-titre">Exporter une image</h2>
+    <label>Étendue
+      <select id="e-zone"><option value="carte">Toute la carte</option><option value="zone">Zone de travail</option><option value="vue">Vue actuelle</option></select>
+    </label>
+    <label>Résolution
+      <select id="e-dpi"><option value="150">150 ppp</option><option value="300" selected>300 ppp</option><option value="600">600 ppp</option></select>
+    </label>
+    <label class="case"><input type="checkbox" id="e-fonds"> Inclure les fonds LiDAR</label>
+    <div class="ligne fin">
+      <button value="annuler">Annuler</button>
+      <button value="ok" class="principal">Exporter</button>
+    </div>
+  </form>
+</dialog>
+
+<input type="file" id="f-projet" accept=".json,.carte" hidden>
+<input type="file" id="f-laz" accept=".laz,.las" multiple hidden>
+<input type="file" id="f-mnt" accept=".tif,.tiff,.asc" hidden>
+<input type="file" id="f-image" accept=".jpg,.jpeg,.png,.tif,.tiff,.jgw,.pgw,.tfw,.wld,.jpgw,.pngw,.tifw" multiple hidden>
+<input type="file" id="f-geojson" accept=".geojson,.json" hidden>
+
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
