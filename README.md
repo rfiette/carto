@@ -17,6 +17,7 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 | `js/heatmap.js` | Heatmap des courses |
 | `js/admin.js` | Saisie admin des courses (désactivée) |
 | `js/main.js` | Démarrage |
+| `analyse.html`, `js/analyse.js`, `css/analyse.css` | Page **Analyse GPX** : replay de traces sur une carte de CO (voir plus bas) |
 | `data/NN.geojson`, `data/NN_obsoletes.geojson` | Cartes actives et obsolètes par département |
 | `miniatures/` | Aperçus des cartes (département 13 pour l'instant) |
 | `tests/` | Tests automatiques (Playwright) |
@@ -26,6 +27,21 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 Les courses viennent d'une feuille Google publiée en CSV (`SHEETS_URL` dans `index.html`) ;
 la saisie admin écrit dans cette feuille via l'API Google Sheets. Elle est **désactivée pour le moment**
 (bouton Admin et « Saisir une course » masqués) : passer `ADMIN_ACTIF` à `true` dans `js/commun.js` pour la réactiver.
+
+## Analyse GPX (`analyse.html`)
+
+Replay de traces GPX sur une carte de course d'orientation, entièrement dans le navigateur
+(aucun fichier n'est envoyé sur un serveur).
+
+- **Carte de CO** : KMZ exporté d'OCAD ou d'OpenOrienteering Mapper (déjà calé, rotation gérée),
+  ou image JPG / PNG à caler en cliquant 3 points ou plus sur l'image puis sur le fond de carte
+  (aperçu en direct, points déplaçables). Le calage d'une image est mémorisé sur l'appareil.
+- **Traces** : plusieurs GPX à la fois (bouton ou glisser-déposer) ; longueur, durée, allure ;
+  nom et couleur modifiables.
+- **Replay** : départ à l'heure réelle ou groupé, vitesse ×1 à ×100, trace parcourue, queue de 1 ou 3 min
+  ou trace entière. Clavier : espace = lecture/pause, flèches = ±10 s (±1 min avec Maj).
+
+À venir : postes et temps intermédiaires, duel, direct.
 
 ## Mettre à jour le site
 

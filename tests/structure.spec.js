@@ -18,8 +18,20 @@ test('index.html : tous les fichiers JS/CSS portent le même numéro de version 
   expect(versions.size).toBe(1);
 });
 
-test('js/ : aucun fichier oublié dans index.html', () => {
-  const references = new Set(locaux.map(l => l.fichier));
+// Page Analyse GPX
+const htmlAnalyse = fs.readFileSync(path.join(ROOT, 'analyse.html'), 'utf8');
+const locauxAnalyse = [...htmlAnalyse.matchAll(/(?:src|href)="((?:js|css)\/[^"?]+)(?:\?v=([^"]*))?"/g)].map(m => ({ fichier: m[1], v: m[2] }));
+
+test('analyse.html : fichiers JS/CSS présents, même numéro de version que index.html', () => {
+  expect(locauxAnalyse.length).toBeGreaterThan(2);
+  for (const { fichier, v } of locauxAnalyse) {
+    expect(fs.existsSync(path.join(ROOT, fichier)), fichier).toBe(true);
+    expect(v, fichier).toBe(locaux[0].v);
+  }
+});
+
+test('js/ : aucun fichier oublié dans index.html ou analyse.html', () => {
+  const references = new Set([...locaux, ...locauxAnalyse].map(l => l.fichier));
   for (const f of fs.readdirSync(path.join(ROOT, 'js'))) expect(references.has('js/' + f), 'js/' + f).toBe(true);
 });
 
