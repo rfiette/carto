@@ -488,3 +488,43 @@ test('résultats : un fichier de circuits à la place des résultats est refusé
   await expect.poll(() => suivi.dialogues.length).toBe(1);
   expect(suivi.dialogues[0]).toContain('pas une liste de résultats');
 });
+
+// ── Course au score ──────────────────────────────────────────────────────
+
+test('course au score : fichier de postes sans circuit, postes dans n\'importe quel ordre', async ({ page }) => {
+  await chargerTroisTraces(page);
+  await page.setInputFiles('#in-circuit', path.join(FX, 'score.xml'));
+  await expect(page.locator('#circuit-resume')).toHaveText('Course au score · 4 postes');
+  await expect(page.locator('#chk-score')).toBeChecked();
+  // Pas de traits entre les postes, numéros = codes
+  await expect(page.locator('.cc-num')).toHaveText(['41', '42', '43', '44']);
+  expect(await page.evaluate(() => calqueCircuit.getLayers().filter(l => l instanceof L.Polyline).length)).toBe(0);
+  // Tableau : 3 postes sur 4 pour chacun (le 44 au centre n'est visité par personne), classés au temps
+  const lignes = page.locator('table.inter-score tbody tr');
+  await expect(lignes).toHaveCount(3);
+  await expect(lignes.nth(0)).toContainText('Chloé');
+  await expect(lignes.nth(2)).toContainText('Bruno');
+  await expect(lignes.nth(2).locator('td').nth(0)).toHaveText('3');
+  // Bruno tourne dans l'autre sens : ordre inversé
+  await expect(lignes.nth(0).locator('.col-ordre')).toHaveText('41 → 42 → 43');
+  await expect(lignes.nth(2).locator('.col-ordre')).toHaveText('43 → 42 → 41');
+  await expect(page.locator('#inter-itin')).toBeHidden();
+  // Pas de duel pour une course au score
+  await page.click('#onglet-duel');
+  await expect(page.locator('#duel-resume')).toContainText('Pas de duel pour une course au score');
+});
+
+test('course au score : cocher la case sur un circuit en ligne', async ({ page }) => {
+  await chargerTroisTraces(page);
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await expect(ligneInter(page, 'Bruno').locator('td.pm')).toHaveCount(3);
+  await page.check('#chk-score');
+  await expect(page.locator('#circuit-resume')).toContainText('Course au score');
+  // En score, Bruno n'a plus de poste manquant : il a pointé les 3 postes dans l'autre sens
+  const bruno = page.locator('table.inter-score tbody tr', { hasText: 'Bruno' });
+  await expect(bruno.locator('td').nth(0)).toHaveText('3');
+  await expect(bruno.locator('.col-ordre')).toHaveText('33 → 32 → 31');
+  await page.uncheck('#chk-score');
+  await expect(page.locator('table.inter-score')).toHaveCount(0);
+  await expect(ligneInter(page, 'Bruno').locator('td.pm')).toHaveCount(3);
+});

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CourseData xmlns="http://www.orienteering.org/datastandard/3.0" iofVersion="3.0" creator="test">
+  <Event><Name>Score test</Name></Event>
+  <RaceCourseData>
+    <Control type="Start"><Id>S1</Id><Position lng="5.4400000" lat="43.2150000"/></Control>
+    <Control><Id>41</Id><Position lng="5.4449304" lat="43.2150000"/></Control>
+    <Control><Id>42</Id><Position lng="5.4449304" lat="43.2203899"/></Control>
+    <Control><Id>43</Id><Position lng="5.4400000" lat="43.2203899"/></Control>
+    <Control><Id>44</Id><Position lng="5.4424652" lat="43.2176949"/></Control>
+    <Control type="Finish"><Id>F1</Id><Position lng="5.4400000" lat="43.2150000"/></Control>
+  </RaceCourseData>
+</CourseData>

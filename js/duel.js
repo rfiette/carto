@@ -12,7 +12,7 @@ const duelActif=()=>vueBas==='duel'&&!document.getElementById('inter').hidden&&d
 // Coureur affiché sur la carte : coché, et pendant un duel, seulement les deux adversaires
 const estAffiche=c=>c.visible&&dansCategorie(c)&&(!duelActif()||c.id===duel.a||c.id===duel.b);
 const coureurParId=id=>coureurs.find(c=>c.id===id);
-const duelPossible=c=>c.avecTemps&&circuit.postes.length>=2&&c.passages&&c.passages.length===circuit.postes.length&&c.passages.every(p=>p&&p.t!=null);
+const duelPossible=c=>c.avecTemps&&!circuit.score&&circuit.postes.length>=2&&c.passages&&c.passages.length===circuit.postes.length&&c.passages.every(p=>p&&p.t!=null);
 
 // ── PROGRESSION SUR LE CIRCUIT ──────────────────────────────────────────
 // p = k + f : tronçon k (du poste k au poste k+1), fraction f de la distance parcourue sur ce tronçon.
@@ -99,6 +99,7 @@ function renderDuel(){
   if(n<1||!A||!B){
     const exclus=coureurs.filter(c=>c.passages&&!duelPossible(c)).map(c=>c.nom);
     resume.textContent=n<1?'Placez ou importez un circuit pour comparer deux coureurs.':
+      circuit.score?'Pas de duel pour une course au score : les postes ne sont pas pris dans le même ordre.':
       'Il faut deux coureurs avec tous les postes pointés pour un duel.'+(exclus.length?' Postes manquants : '+exclus.join(', ')+'.':'');
     vue.classList.add('duel-vide');
     document.getElementById('duel-graphe').innerHTML='';

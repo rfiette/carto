@@ -96,6 +96,9 @@ document.documentElement.dataset.theme=t;})();
       <div class="an-carte-info" id="circuit-info" hidden>
         <div class="an-carte-nom" id="circuit-resume"></div>
         <select id="sel-circuit" class="an-select" aria-label="Circuit" hidden onchange="choisirCircuit(+this.value)"></select>
+        <label class="an-ligne">Course au score
+          <input type="checkbox" id="chk-score" onchange="setScore(this.checked)">
+        </label>
         <label class="an-ligne">Rayon de détection
           <select id="sel-rayon" onchange="setRayon(this.value)">
             <option value="15">15 m</option>

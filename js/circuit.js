@@ -4,7 +4,7 @@
 'use strict';
 
 const COUL_CIRCUIT='#B5179E';
-const circuit={nom:'',postes:[]};  // postes : {type:'depart'|'poste'|'arrivee', code, lat, lng}
+const circuit={nom:'',postes:[],score:false};  // postes : {type:'depart'|'poste'|'arrivee', code, lat, lng} ; score : postes dans n'importe quel ordre
 let circuitsImportes=null;          // circuits d'un fichier IOF XML (choix dans une liste)
 const controlesIOF={};              // tous les postes connus (fichier des circuits) : code → {code,type,lat,lng}
 let rayonDetection=25;              // mètres autour du poste
@@ -43,8 +43,8 @@ function dessinerCircuit(){
   const P=circuit.postes;
   if(!P.length)return;
   const px=P.map(p=>map.latLngToLayerPoint(p));
-  // Traits entre les postes, arrêtés au bord des symboles
-  for(let k=1;k<P.length;k++){
+  // Traits entre les postes, arrêtés au bord des symboles (pas de traits pour une course au score)
+  for(let k=1;k<P.length&&!circuit.score;k++){
     const a=px[k-1],b=px[k],v=b.subtract(a),l=v.distanceTo(L.point(0,0));
     const ra=RAYON_PX[P[k-1].type]+2,rb=RAYON_PX[P[k].type]+2;
     if(l<=ra+rb)continue;
@@ -57,7 +57,7 @@ function dessinerCircuit(){
   P.forEach((p,k)=>{
     const suiv=px[k+1]||px[k-1];
     const angle=suiv&&k<P.length-1?Math.atan2(suiv.y-px[k].y,suiv.x-px[k].x)*180/Math.PI:-90;
-    const m=L.marker(p,{icon:iconePoste(p,k,angle),pane:traceEnCours?'markerPane':'circuit',
+    const m=L.marker(p,{icon:iconePoste(p,circuit.score&&p.code?p.code:k,angle),pane:traceEnCours?'markerPane':'circuit',
       interactive:traceEnCours,draggable:traceEnCours,keyboard:false,title:traceEnCours?'Glisser pour déplacer, clic droit pour supprimer':''});
     if(traceEnCours){
       m.on('dragend',()=>{const ll=m.getLatLng();p.lat=ll.lat;p.lng=ll.lng;majCircuit();});
@@ -78,7 +78,9 @@ function majResume(){
   const P=circuit.postes,n=P.filter(p=>p.type==='poste').length;
   let l=0;for(let k=1;k<P.length;k++)l+=longueurDroite(k);
   const plusieurs=circuitsImportes&&circuitsImportes.length>1;
-  document.getElementById('circuit-resume').textContent=P.length>=2?(circuit.nom&&!plusieurs?circuit.nom+' · ':'')+n+' poste'+(n>1?'s':'')+' · '+fmtDist(l)+' à vol d\'oiseau':'';
+  document.getElementById('circuit-resume').textContent=P.length<2?'':circuit.score?'Course au score · '+n+' poste'+(n>1?'s':''):
+    (circuit.nom&&!plusieurs?circuit.nom+' · ':'')+n+' poste'+(n>1?'s':'')+' · '+fmtDist(l)+' à vol d\'oiseau';
+  document.getElementById('chk-score').checked=circuit.score;
   document.getElementById('circuit-info').hidden=P.length<2||traceEnCours;
 }
 
@@ -122,7 +124,7 @@ map.on('click',e=>{
 });
 
 function effacerCircuit(){
-  circuit.postes=[];circuit.nom='';circuitsImportes=null;
+  circuit.postes=[];circuit.nom='';circuit.score=false;circuitsImportes=null;
   document.getElementById('sel-circuit').hidden=true;
   choisirTroncon(null);
   majCircuit();
@@ -152,6 +154,14 @@ function lireIOF(texte){
       return {type:ty==='Start'?'depart':ty==='Finish'?'arrivee':'poste',code:id,lat:c.lat,lng:c.lng};
     })
   })).filter(c=>c.postes.length>=2);
+  // Fichier sans circuit, seulement des postes : course au score (comme sur Livelox)
+  if(!circuits.length){
+    const tous=Object.entries(ctrl).filter(([,c])=>isFinite(c.lat)&&isFinite(c.lng))
+      .map(([id,c])=>({type:c.type==='Start'?'depart':c.type==='Finish'?'arrivee':'poste',code:id,lat:c.lat,lng:c.lng}));
+    const rang={depart:0,poste:1,arrivee:2};
+    tous.sort((a,b)=>rang[a.type]-rang[b.type]);
+    if(tous.filter(p=>p.type==='poste').length)circuits.push({nom:'Score',score:true,postes:tous});
+  }
   if(!circuits.length)throw new Error('aucun circuit (format IOF XML 3.0 attendu)');
   return circuits;
 }
@@ -172,7 +182,7 @@ function choisirCircuit(i){
   const c=circuitsImportes&&circuitsImportes[i];if(!c)return;
   if(traceEnCours)terminerTrace();
   choisirTroncon(null);
-  circuit.nom=c.nom;circuit.postes=c.postes.map(p=>({...p}));
+  circuit.nom=c.nom;circuit.postes=c.postes.map(p=>({...p}));circuit.score=!!c.score;
   majCircuit();
 }
 
@@ -204,6 +214,7 @@ function exporterCircuit(){
 // au point le plus proche du poste. Départ : sortie du cercle de départ. Poste jamais atteint : null.
 
 function detecter(c){
+  if(circuit.score)return detecterScore(c);
   const P=circuit.postes,pts=c.pts,n=pts.length,res=[];
   let s=0;
   for(const p of P){
@@ -233,6 +244,75 @@ function majPassages(){
   }
   renderInter();
   majTimeline();
+}
+
+// Course au score : départ = sortie du premier passage au départ, arrivée = dernier passage à l'arrivée,
+// chaque poste = premier passage dans le rayon entre les deux, dans n'importe quel ordre
+function detecterScore(c){
+  const P=circuit.postes,pts=c.pts,n=pts.length,res=P.map(()=>null);
+  const dans=(i,p)=>distance(pts[i],p)<=rayonDetection;
+  const passage=(i,k)=>({i,t:pts[i].t,d:pts[i].d,j:k});
+  let iDep=0,iFin=n-1;
+  const kd=P.findIndex(p=>p.type==='depart'),ka=P.findIndex(p=>p.type==='arrivee');
+  if(kd>=0){
+    let best=-1,dedans=false;
+    for(let i=0;i<n;i++){if(dans(i,P[kd])){dedans=true;best=i;}else if(dedans)break;}
+    if(best>=0){res[kd]=passage(best,kd);iDep=best;}
+  }
+  if(ka>=0){
+    let i=n-1;
+    while(i>iDep&&!dans(i,P[ka]))i--;
+    if(i>iDep){
+      while(i-1>iDep&&dans(i-1,P[ka]))i--;
+      let best=i;
+      for(let x=i;x<n&&dans(x,P[ka]);x++)if(distance(pts[x],P[ka])<distance(pts[best],P[ka]))best=x;
+      res[ka]=passage(best,ka);iFin=best;
+    }
+  }
+  P.forEach((p,k)=>{
+    if(p.type!=='poste')return;
+    let best=-1,bd=Infinity,dedans=false;
+    for(let i=iDep;i<=iFin;i++){
+      const d=distance(pts[i],p);
+      if(d<=rayonDetection){dedans=true;if(d<bd){bd=d;best=i;}}
+      else if(dedans)break;
+    }
+    if(best>=0)res[k]=passage(best,k);
+  });
+  return res;
+}
+
+function setScore(v){
+  circuit.score=!!v;
+  choisirTroncon(null);
+  majCircuit();
+}
+
+// Tableau d'une course au score : postes pointés, temps, ordre de passage
+function renderScore(zone){
+  const P=circuit.postes,postes=P.map((p,k)=>({p,k})).filter(x=>x.p.type==='poste'),N=postes.length;
+  const kd=P.findIndex(p=>p.type==='depart'),ka=P.findIndex(p=>p.type==='arrivee');
+  const lignes=coureurs.filter(c=>c.passages&&dansCategorie(c)).map(c=>{
+    const pa=c.passages,dep=kd>=0?pa[kd]:null,fin=ka>=0?pa[ka]:null;
+    const cle=x=>pa[x.k].t??pa[x.k].i;
+    const vus=postes.filter(x=>pa[x.k]).sort((a,b)=>cle(a)-cle(b));
+    const r=c.resultat,officiel=!!(r&&pa.some(p=>p&&p.officiel));
+    return {c,n:vus.length,ordre:vus.map(x=>x.p.code||String(x.k)),
+      total:officiel?(r.statut==='OK'?r.temps:null):dep&&fin&&dep.t!=null&&fin.t!=null?fin.t-dep.t:null,
+      dist:dep&&fin&&!(fin.officiel&&!c.avecTemps)?fin.d-dep.d:null};
+  });
+  const source=lignes.some(l=>l.c.passages.some(p=>p&&p.officiel))?'Temps des puces électroniques':'Temps GPS : passages à moins de '+rayonDetection+' m des postes';
+  document.getElementById('inter-source').textContent=source;
+  if(!lignes.length){zone.innerHTML='<p class="an-aide inter-vide">Ajoutez des traces GPX pour voir les temps.</p>';return;}
+  lignes.sort((a,b)=>(b.n-a.n)||((a.total??Infinity)-(b.total??Infinity)));
+  let h='<table class="inter inter-score"><thead><tr><th class="col-nom" scope="col">Coureur</th><th scope="col">Postes<small>sur '+N+'</small></th><th scope="col">Temps</th><th scope="col">Distance</th><th scope="col" class="col-ordre">Ordre de passage</th></tr></thead><tbody>';
+  lignes.forEach((l,i)=>{
+    h+='<tr><th scope="row" class="col-nom"><span class="inter-place">'+(i+1)+'</span><span class="inter-pastille" style="background:'+esc(l.c.couleur)+'"></span>'+esc(l.c.nom)+'</th>'+
+      '<td class="total"><b>'+l.n+'</b></td><td class="total"><b>'+(l.total!=null?fmtDuree(l.total):'—')+'</b></td>'+
+      '<td class="total">'+(l.dist!=null?fmtDist(l.dist):'—')+'</td>'+
+      '<td class="col-ordre">'+(l.ordre.length?l.ordre.map(esc).join(' → '):'—')+'</td></tr>';
+  });
+  zone.innerHTML=h+'</tbody></table>';
 }
 
 // Résultats d'un coureur : temps et longueur de chaque tronçon, temps cumulé
@@ -282,6 +362,9 @@ function renderInter(){
   const P=circuit.postes,n=P.length-1,btn=document.getElementById('btn-inter'),zone=document.getElementById('inter-table');
   btn.disabled=n<1;
   if(n<1){toggleInter(false);zone.innerHTML='';return;}
+  document.getElementById('inter-itin').parentNode.hidden=circuit.score;
+  document.getElementById('troncon-info').hidden=circuit.score;
+  if(circuit.score)return renderScore(zone);
   const lignes=coureurs.filter(c=>c.passages&&dansCategorie(c)).map(resultats);
   const source=lignes.some(l=>l.officiel)?'Temps des puces électroniques':'Temps GPS : passages à moins de '+rayonDetection+' m des postes';
   document.getElementById('inter-source').textContent=source;

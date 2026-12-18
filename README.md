@@ -18,7 +18,7 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 | `js/admin.js` | Saisie admin des courses (désactivée) |
 | `js/main.js` | Démarrage |
 | `analyse.html`, `js/analyse.js`, `css/analyse.css` | Page **Analyse GPX** : replay de traces sur une carte de CO (voir plus bas) |
-| `js/circuit.js` | Analyse GPX : circuit (tracé, import/export IOF XML), détection des passages, temps intermédiaires |
+| `js/circuit.js` | Analyse GPX : circuit (tracé, import/export IOF XML), détection des passages, temps intermédiaires, course au score |
 | `js/resultats.js` | Analyse GPX : résultats officiels IOF XML (catégories, temps des puces, rattachement des traces, variantes) |
 | `js/duel.js` | Analyse GPX : duel entre deux coureurs (graphique d'écart, gains par tronçon, écart en direct) |
 | `data/NN.geojson`, `data/NN_obsoletes.geojson` | Cartes actives et obsolètes par département |
@@ -64,7 +64,12 @@ Replay de traces GPX sur une carte de course d'orientation, entièrement dans le
   restent visibles. Les passages viennent alors des puces électroniques ; les statuts (PM, Ab., Disq.…) sont
   repris. Un tronçon absent du circuit d'un coureur (papillon, fourche) est marqué « var. », pas « PM ».
 
-À venir : direct.
+- **Course au score** : fichier IOF XML avec seulement des postes (sans circuit), ou case « Course au score ».
+  Pas de traits entre les postes ; chaque poste est le premier passage dans le rayon entre la sortie du départ
+  et le dernier passage à l'arrivée, dans n'importe quel ordre. Tableau : postes pointés, temps, distance,
+  ordre de passage. Pas de duel.
+
+À venir : sauvegarde et partage des événements (serveur), direct.
 
 ## Mettre à jour le site
 

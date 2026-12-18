@@ -205,7 +205,8 @@ function passagesOfficiels(c){
     if(p.type==='depart')j=0;
     else if(p.type==='arrivee')j=seq.length-1;
     else {
-      for(let x=j0;x<seq.length-1;x++)if(seq[x].code===p.code){j=x;break;}
+      // Course au score : le poste peut avoir été pointé n'importe quand
+      for(let x=circuit.score?1:j0;x<seq.length-1;x++)if(seq[x].code===p.code){j=x;break;}
       if(j<0)dansSonCircuit=false;
     }
     hors[k]=!dansSonCircuit;
