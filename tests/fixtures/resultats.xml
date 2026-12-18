@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ResultList xmlns="http://www.orienteering.org/datastandard/3.0" iofVersion="3.0" status="Complete" creator="test">
+  <Event><Name>Régionale des Calanques</Name></Event>
+  <ClassResult><Class><Name>Dames</Name></Class><Course><Name>Circuit court</Name></Course>
+      <PersonResult><Person><Name><Family>Durand</Family><Given>Chloé</Given></Name></Person><Organisation><Name>ACA Aix</Name></Organisation>
+        <Result><StartTime>2026-11-15T09:04:00Z</StartTime><FinishTime>2026-11-15T09:11:53Z</FinishTime><Time>473</Time><Position>1</Position><Status>OK</Status><SplitTime><ControlCode>31</ControlCode><Time>91</Time></SplitTime><SplitTime><ControlCode>34</ControlCode><Time>162</Time></SplitTime><SplitTime><ControlCode>32</ControlCode><Time>246</Time></SplitTime><SplitTime><ControlCode>33</ControlCode><Time>337</Time></SplitTime></Result></PersonResult>
+      <PersonResult><Person><Name><Family>Martin</Family><Given>Alice</Given></Name></Person><Organisation><Name>COMB Marseille</Name></Organisation>
+        <Result><StartTime>2026-11-15T09:00:00Z</StartTime><FinishTime>2026-11-15T09:08:20Z</FinishTime><Time>500</Time><Position>2</Position><Status>OK</Status><SplitTime><ControlCode>31</ControlCode><Time>100</Time></SplitTime><SplitTime><ControlCode>32</ControlCode><Time>250</Time></SplitTime><SplitTime><ControlCode>33</ControlCode><Time>350</Time></SplitTime></Result></PersonResult>
+      <PersonResult><Person><Name><Family>Roux</Family><Given>Emma</Given></Name></Person><Organisation><Name>SO Vitrolles</Name></Organisation>
+        <Result><StartTime>2026-11-15T09:06:00Z</StartTime><FinishTime>2026-11-15T09:16:00Z</FinishTime><Time>600</Time><Position>3</Position><Status>OK</Status><SplitTime><ControlCode>31</ControlCode><Time>120</Time></SplitTime><SplitTime><ControlCode>32</ControlCode><Time>300</Time></SplitTime><SplitTime><ControlCode>33</ControlCode><Time>420</Time></SplitTime></Result></PersonResult>
+  </ClassResult>
+  <ClassResult><Class><Name>Hommes</Name></Class><Course><Name>Circuit court</Name></Course>
+      <PersonResult><Person><Name><Family>Petit</Family><Given>Denis</Given></Name></Person><Organisation><Name>COMB Marseille</Name></Organisation>
+        <Result><StartTime>2026-11-15T09:08:00Z</StartTime><FinishTime>2026-11-15T09:17:00Z</FinishTime><Time>540</Time><Position>1</Position><Status>OK</Status><SplitTime><ControlCode>31</ControlCode><Time>110</Time></SplitTime><SplitTime><ControlCode>32</ControlCode><Time>270</Time></SplitTime><SplitTime><ControlCode>33</ControlCode><Time>380</Time></SplitTime></Result></PersonResult>
+      <PersonResult><Person><Name><Family>Lefèvre</Family><Given>Bruno</Given></Name></Person><Organisation><Name>ACA Aix</Name></Organisation>
+        <Result><StartTime>2026-11-15T09:02:00Z</StartTime><FinishTime>2026-11-15T09:12:25Z</FinishTime><Time>625</Time><Status>MissingPunch</Status><SplitTime><ControlCode>31</ControlCode><Time>495</Time></SplitTime><SplitTime status="Missing"><ControlCode>32</ControlCode></SplitTime><SplitTime status="Missing"><ControlCode>33</ControlCode></SplitTime></Result></PersonResult>
+  </ClassResult>
+</ResultList>

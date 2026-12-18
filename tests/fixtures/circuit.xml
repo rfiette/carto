@@ -6,6 +6,7 @@
     <Control><Id>31</Id><Position lng="5.4449304" lat="43.2150000"/></Control>
     <Control><Id>32</Id><Position lng="5.4449304" lat="43.2203899"/></Control>
     <Control><Id>33</Id><Position lng="5.4400000" lat="43.2203899"/></Control>
+    <Control><Id>34</Id><Position lng="5.4469026" lat="43.2176949"/></Control>
     <Control type="Finish"><Id>F1</Id><Position lng="5.4400000" lat="43.2150000"/></Control>
     <Course><Name>Circuit court</Name><Length>2000</Length>
       <CourseControl type="Start"><Control>S1</Control></CourseControl>

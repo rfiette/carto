@@ -6,6 +6,7 @@
 const COUL_CIRCUIT='#B5179E';
 const circuit={nom:'',postes:[]};  // postes : {type:'depart'|'poste'|'arrivee', code, lat, lng}
 let circuitsImportes=null;          // circuits d'un fichier IOF XML (choix dans une liste)
+const controlesIOF={};              // tous les postes connus (fichier des circuits) : code → {code,type,lat,lng}
 let rayonDetection=25;              // mètres autour du poste
 let traceEnCours=false;
 let tronconSel=null;                // k : tronçon du poste k-1 au poste k
@@ -141,6 +142,7 @@ function lireIOF(texte){
     ctrl[enfant(el,'Id')]={type:el.getAttribute('type')||'Control',
       lat:pos?parseFloat(pos.getAttribute('lat')):NaN,lng:pos?parseFloat(pos.getAttribute('lng')):NaN};
   }
+  for(const [id,c] of Object.entries(ctrl))if(isFinite(c.lat)&&isFinite(c.lng))controlesIOF[id]={code:id,...c};
   const circuits=[...doc.getElementsByTagNameNS('*','Course')].map((co,i)=>({
     nom:enfant(co,'Name')||'Circuit '+(i+1),
     postes:[...co.getElementsByTagNameNS('*','CourseControl')].map(cc=>{
@@ -215,7 +217,7 @@ function detecter(c){
       } else if(dedans)break;
     }
     if(best<0){res.push(null);continue;}
-    res.push({i:best,t:pts[best].t,d:pts[best].d});
+    res.push({i:best,t:pts[best].t,d:pts[best].d,j:res.length});
     s=best;
   }
   return res;
@@ -224,7 +226,9 @@ function detecter(c){
 function majPassages(){
   const ok=circuit.postes.length>=2;
   for(const c of coureurs){
-    c.passages=ok?detecter(c):null;
+    c.horsCircuit=[];
+    // Temps des puces si la trace est rattachée aux résultats et que les postes ont leurs codes, sinon détection GPS
+    c.passages=!ok?null:c.resultat&&circuitAvecCodes()?passagesOfficiels(c):detecter(c);
     c.tDep=ok&&c.passages[0]&&c.passages[0].t!=null?c.passages[0].t:null;
   }
   renderInter();
@@ -232,20 +236,25 @@ function majPassages(){
 }
 
 // Résultats d'un coureur : temps et longueur de chaque tronçon, temps cumulé
+// Un tronçon compte si ses deux postes se suivent sur le circuit du coureur (variantes)
 function resultats(c){
-  const pa=c.passages,n=circuit.postes.length-1,dep=pa[0],troncons=[];
+  const pa=c.passages,n=circuit.postes.length-1,dep=pa[0],troncons=[],hors=c.horsCircuit||[];
   for(let k=1;k<=n;k++){
-    const a=pa[k-1],b=pa[k];
+    const a=pa[k-1],b=pa[k],suivis=a&&b&&b.j===a.j+1;
     troncons.push({
-      t:a&&b&&a.t!=null&&b.t!=null?b.t-a.t:null,
-      d:a&&b?b.d-a.d:null,
+      t:suivis&&a.t!=null&&b.t!=null?b.t-a.t:null,
+      d:suivis&&!(b.officiel&&!c.avecTemps)?b.d-a.d:null, // pas de longueur sans horaire GPS pour situer la puce
       cumul:dep&&b&&dep.t!=null&&b.t!=null?b.t-dep.t:null,
-      manque:!b
+      manque:!b&&!hors[k],
+      hors:!!hors[k-1]||!!hors[k]||!!(a&&b&&!suivis)
     });
   }
-  const fin=pa[n];
-  return {c,troncons,complet:pa.every(Boolean),
-    total:troncons[n-1].cumul,dist:dep&&fin?fin.d-dep.d:null};
+  const fin=pa[n],r=c.resultat,officiel=!!(r&&pa.some(p=>p&&p.officiel));
+  return {c,troncons,officiel,
+    complet:officiel?r.statut==='OK':pa.every(Boolean),
+    statut:officiel?r.statut:null,
+    total:officiel?(r.statut==='OK'?r.temps:null):troncons[n-1].cumul,
+    dist:dep&&fin?fin.d-dep.d:null};
 }
 
 // ── TABLEAU DES INTERMÉDIAIRES ──────────────────────────────────────────
@@ -273,7 +282,9 @@ function renderInter(){
   const P=circuit.postes,n=P.length-1,btn=document.getElementById('btn-inter'),zone=document.getElementById('inter-table');
   btn.disabled=n<1;
   if(n<1){toggleInter(false);zone.innerHTML='';return;}
-  const lignes=coureurs.filter(c=>c.passages).map(resultats);
+  const lignes=coureurs.filter(c=>c.passages&&dansCategorie(c)).map(resultats);
+  const source=lignes.some(l=>l.officiel)?'Temps des puces électroniques':'Temps GPS : passages à moins de '+rayonDetection+' m des postes';
+  document.getElementById('inter-source').textContent=source;
   if(!lignes.length){zone.innerHTML='<p class="an-aide inter-vide">Ajoutez des traces GPX pour voir les temps.</p>';return;}
   const temps=affichageInter==='temps';
   const val=x=>x?(temps?x.t:x.d):null;
@@ -288,7 +299,8 @@ function renderInter(){
 
   const pct=(d,droit)=>{const r=Math.round((d/droit-1)*100);return (r>0?'+':'')+r+' %';};
   const cellule=(x,k,droit)=>{
-    if(x&&x.manque)return '<td class="pm" title="Poste manquant (jamais à moins de '+rayonDetection+' m)">PM</td>';
+    if(x&&x.hors)return '<td class="vide" title="Tronçon absent du circuit de ce coureur (variante)">var.</td>';
+    if(x&&x.manque)return '<td class="pm" title="Poste manquant">PM</td>';
     const v=val(x);
     if(v==null)return '<td class="vide">—</td>';
     const r=rangs[k].indexOf(v)+1;
@@ -304,7 +316,7 @@ function renderInter(){
   for(const l of lignes){
     const vt=valTotal(l),r=l.complet&&cle(l)!=null?rangsTotal.indexOf(cle(l))+1:null;
     h+='<tr><th scope="row" class="col-nom"><span class="inter-place">'+(r||'')+'</span><span class="inter-pastille" style="background:'+esc(l.c.couleur)+'"></span>'+esc(l.c.nom)+'</th>';
-    h+=!l.complet?'<td class="pm" title="Poste(s) manquant(s)">PM</td>':
+    h+=!l.complet?'<td class="pm" title="'+esc(l.statut?TITRES_STATUT[l.statut]||l.statut:'Poste(s) manquant(s)')+'">'+esc(l.statut?libelleStatut(l.statut):'PM')+'</td>':
       vt==null?'<td class="vide">—</td>':
       '<td class="total"><b>'+(temps?fmtDuree(vt):fmtDist(vt))+'</b>'+(temps?'':'<small>'+pct(vt,droitTotal)+'</small>')+'</td>';
     l.troncons.forEach((x,k)=>{h+=cellule(x,k,longueurDroite(k+1));});

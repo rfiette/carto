@@ -10,7 +10,7 @@ let duelEtaitActif=false,modeAvantDuel=null;
 
 const duelActif=()=>vueBas==='duel'&&!document.getElementById('inter').hidden&&duel.a!==null&&duel.b!==null;
 // Coureur affiché sur la carte : coché, et pendant un duel, seulement les deux adversaires
-const estAffiche=c=>c.visible&&(!duelActif()||c.id===duel.a||c.id===duel.b);
+const estAffiche=c=>c.visible&&dansCategorie(c)&&(!duelActif()||c.id===duel.a||c.id===duel.b);
 const coureurParId=id=>coureurs.find(c=>c.id===id);
 const duelPossible=c=>c.avecTemps&&circuit.postes.length>=2&&c.passages&&c.passages.length===circuit.postes.length&&c.passages.every(p=>p&&p.t!=null);
 
@@ -84,7 +84,7 @@ function inverserDuel(){[duel.a,duel.b]=[duel.b,duel.a];renderDuel();majDuelEtat
 
 function renderDuel(){
   const n=circuit.postes.length-1;
-  const candidats=coureurs.filter(duelPossible)
+  const candidats=coureurs.filter(c=>duelPossible(c)&&dansCategorie(c))
     .sort((x,y)=>(x.passages[n].t-x.passages[0].t)-(y.passages[n].t-y.passages[0].t));
   const ids=candidats.map(c=>c.id);
   // Par défaut : les deux meilleurs

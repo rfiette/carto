@@ -56,7 +56,7 @@ function lireGPX(texte,nomFichier){
   // Distance cumulée
   let d=0;pts[0].d=0;
   for(let i=1;i<pts.length;i++){d+=distance(pts[i-1],pts[i]);pts[i].d=d;}
-  return {nom,pts,avecTemps,dist:d,t0:avecTemps?pts[0].t:null,t1:avecTemps?pts[pts.length-1].t:null};
+  return {nom,fichier:nomFichier,pts,avecTemps,dist:d,t0:avecTemps?pts[0].t:null,t1:avecTemps?pts[pts.length-1].t:null};
 }
 
 // ── LECTURE KMZ (zip) ───────────────────────────────────────────────────
@@ -415,7 +415,9 @@ async function chargerGPX(fichiers){
     const t0s=avec.map(c=>c.t0);
     if(Math.max(...t0s)-Math.min(...t0s)>12*3600e3)setMode('groupe');
   }
+  if(resultatsIOF){apparierResultats();majSelectCategorie();}
   majPassages();
+  majVisibilite();
   majTimeline();
   if(!carteCO.calques.length)cadrer();
   majVide();
@@ -481,6 +483,7 @@ function renderListe(){
           (c.avecTemps?'<span title="Allure moyenne">'+fmtAllure(duree,c.dist)+'</span>':'')+
         '</div>'+
         '<div class="an-c-live" data-live="'+c.id+'"></div>'+
+        htmlResultatCoureur(c)+
       '</div>'+
       '<button class="an-suppr" onclick="retirerCoureur('+c.id+')" aria-label="Retirer '+esc(c.nom)+'" title="Retirer">×</button>'+
     '</li>';

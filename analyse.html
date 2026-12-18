@@ -113,6 +113,22 @@ document.documentElement.dataset.theme=t;})();
     </section>
 
     <section class="an-sec">
+      <h2 class="an-h">Résultats</h2>
+      <label class="an-btn">
+        <input type="file" id="in-resultats" accept=".xml,application/xml,text/xml" hidden onchange="importerResultats(this.files[0]);this.value=''">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Importer les résultats</label>
+      <p class="an-aide">Fichier IOF XML 3.0 exporté du logiciel de course (liste de résultats avec temps intermédiaires) : les temps viennent alors des puces électroniques, chaque trace est reliée à son coureur, et les variantes (papillons, fourches) sont prises en compte.</p>
+      <div class="an-carte-info" id="resultats-info" hidden>
+        <div class="an-carte-nom" id="resultats-resume"></div>
+        <label class="an-ligne">Catégorie
+          <select id="sel-categorie" class="an-select" onchange="choisirCategorie(this.value)"></select>
+        </label>
+        <p class="an-aide an-alerte" id="resultats-message" role="status" hidden></p>
+        <div class="an-actions"><button class="breset" onclick="retirerResultats()">Retirer</button></div>
+      </div>
+    </section>
+
+    <section class="an-sec">
       <h2 class="an-h">Replay</h2>
       <div class="an-ligne">Départ
         <div class="seg seg-sm" role="group" aria-label="Mode de départ">
@@ -164,6 +180,7 @@ document.documentElement.dataset.theme=t;})();
           <button id="inter-temps" aria-pressed="true" onclick="setAffichageInter('temps')">Temps</button>
           <button id="inter-itin" aria-pressed="false" onclick="setAffichageInter('itineraire')">Longueur d'itinéraire</button>
         </div>
+        <span class="an-aide" id="inter-source"></span>
         <span class="an-aide" id="troncon-info">Cliquez un tronçon pour comparer les itinéraires.</span>
       </div>
       <div class="an-inter-outils" id="outils-duel" hidden>
@@ -236,6 +253,7 @@ document.documentElement.dataset.theme=t;})();
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="js/analyse.js?v=5"></script>
 <script src="js/circuit.js?v=5"></script>
+<script src="js/resultats.js?v=5"></script>
 <script src="js/duel.js?v=5"></script>
 </body>
 </html>

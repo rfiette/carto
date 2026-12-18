@@ -409,3 +409,82 @@ test('duel impossible : message quand un seul coureur a tous ses postes', async 
   await expect(page.locator('.dg')).toHaveCount(0);
   expect(await affiches(page)).toEqual(['Alice', 'Bruno']);
 });
+
+// ── Résultats officiels ──────────────────────────────────────────────────
+
+async function chargerResultats(page) {
+  await chargerTroisTraces(page);
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await page.setInputFiles('#in-resultats', path.join(FX, 'resultats.xml'));
+  await expect(page.locator('#resultats-info')).toBeVisible();
+}
+
+test('résultats IOF XML : traces rattachées par le nom, catégorie, temps des puces', async ({ page }) => {
+  await chargerResultats(page);
+  await expect(page.locator('#resultats-resume')).toHaveText('Régionale des Calanques · 2 catégories · 5 coureurs · 3 traces rattachées');
+  // Noms officiels, place et temps
+  expect(await page.locator('.an-c-nom').evaluateAll(e => e.map(x => x.value))).toEqual(['Alice Martin', 'Bruno Lefèvre', 'Chloé Durand']);
+  await expect(page.locator('.an-c-off').nth(0)).toHaveText('Dames · place 2 · 08:20');
+  await expect(page.locator('.an-c-off').nth(1)).toHaveText('Hommes · Poste manquant');
+  // Catégorie choisie : celle qui a le plus de traces ; Bruno (Hommes) n'est ni sur la carte ni dans le tableau
+  await expect(page.locator('#sel-categorie')).toHaveValue('Dames');
+  expect(await affiches(page)).toEqual(['Alice Martin', 'Chloé Durand']);
+  await expect(page.locator('#inter-source')).toHaveText('Temps des puces électroniques');
+  const alice = ligneInter(page, 'Alice Martin');
+  // Temps des puces (1:40 au poste 1), pas ceux du GPS (1:35)
+  await expect(alice.locator('td').nth(0)).toHaveText('08:20');
+  await expect(alice.locator('td').nth(1)).toContainText('01:40');
+  await expect(page.locator('table.inter tbody tr').first()).toContainText('Chloé Durand');
+  // Hommes : Bruno en poste manquant
+  await page.selectOption('#sel-categorie', 'Hommes');
+  expect(await affiches(page)).toEqual(['Bruno Lefèvre']);
+  await expect(ligneInter(page, 'Bruno').locator('td').first()).toHaveText('PM');
+  await expect(ligneInter(page, 'Bruno').locator('td').nth(1)).toContainText('08:15');
+});
+
+test('résultats : variante (papillon, fourche) signalée, pas comptée en poste manquant', async ({ page }) => {
+  await chargerResultats(page);
+  // Chloé passe par le 34 entre le 1 et le 2 : tronçon 1–2 absent de son circuit, le reste compte
+  const chloe = ligneInter(page, 'Chloé Durand');
+  await expect(chloe.locator('td').nth(2)).toHaveText('var.');
+  await expect(chloe.locator('td.pm')).toHaveCount(0);
+  await expect(chloe.locator('td').nth(3)).toContainText('01:31');   // 2–3 : 337 − 246 s
+  await expect(chloe.locator('td').nth(0)).toHaveText('07:53');
+  // Sa trace sur le tronçon 2–3 commence au passage officiel au poste 2
+  const t = await page.evaluate(() => { const c = coureurs.find(x => x.nom === 'Chloé Durand'); return (c.passages[2].t - c.passages[0].t) / 1000; });
+  expect(t).toBe(246);
+});
+
+test('résultats : rattachement manuel, et retrait des résultats', async ({ page }) => {
+  await page.setInputFiles('#in-gpx', { name: 'course-du-matin.gpx', mimeType: 'application/gpx+xml',
+    buffer: Buffer.from(fs.readFileSync(path.join(FX, 'alice.gpx'), 'utf8').replace('<name>Alice</name>', '<name>Morning Run</name>')) });
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await page.setInputFiles('#in-resultats', path.join(FX, 'resultats.xml'));
+  // Aucun nom reconnu : la trace reste non rattachée, et visible
+  await expect(page.locator('.an-c-off')).toHaveText('Non rattaché aux résultats');
+  await expect(page.locator('#inter-source')).toContainText('Temps GPS');
+  await page.locator('.an-c-res select').selectOption({ label: 'Alice Martin — COMB Marseille' });
+  await expect(page.locator('.an-c-nom')).toHaveValue('Alice Martin');
+  await expect(page.locator('#inter-source')).toHaveText('Temps des puces électroniques');
+  await page.click('#resultats-info >> text=Retirer');
+  await expect(page.locator('#resultats-info')).toBeHidden();
+  await expect(page.locator('.an-c-res')).toHaveCount(0);
+  await expect(page.locator('#inter-source')).toContainText('Temps GPS');
+});
+
+test('résultats sans fichier des circuits : message, catégorie affichée quand même', async ({ page }) => {
+  await chargerTroisTraces(page);
+  await page.setInputFiles('#in-resultats', path.join(FX, 'resultats.xml'));
+  await expect(page.locator('#resultats-message')).toContainText('importez aussi le fichier des circuits');
+  // Puis le fichier des circuits : le circuit de la catégorie apparaît
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await page.selectOption('#sel-categorie', 'Dames');
+  await expect(page.locator('#resultats-message')).toBeHidden();
+  await expect(page.locator('#inter-source')).toHaveText('Temps des puces électroniques');
+});
+
+test('résultats : un fichier de circuits à la place des résultats est refusé clairement', async ({ page }) => {
+  await page.setInputFiles('#in-resultats', path.join(FX, 'circuit.xml'));
+  await expect.poll(() => suivi.dialogues.length).toBe(1);
+  expect(suivi.dialogues[0]).toContain('pas une liste de résultats');
+});

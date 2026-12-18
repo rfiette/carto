@@ -19,6 +19,7 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 | `js/main.js` | Démarrage |
 | `analyse.html`, `js/analyse.js`, `css/analyse.css` | Page **Analyse GPX** : replay de traces sur une carte de CO (voir plus bas) |
 | `js/circuit.js` | Analyse GPX : circuit (tracé, import/export IOF XML), détection des passages, temps intermédiaires |
+| `js/resultats.js` | Analyse GPX : résultats officiels IOF XML (catégories, temps des puces, rattachement des traces, variantes) |
 | `js/duel.js` | Analyse GPX : duel entre deux coureurs (graphique d'écart, gains par tronçon, écart en direct) |
 | `data/NN.geojson`, `data/NN_obsoletes.geojson` | Cartes actives et obsolètes par département |
 | `miniatures/` | Aperçus des cartes (département 13 pour l'instant) |
@@ -56,6 +57,12 @@ Replay de traces GPX sur une carte de course d'orientation, entièrement dans le
   circuit (survol : écart à cet endroit ; clic : le replay y va), écart en direct pendant le replay.
   L'écart à un point du circuit compare les temps mis depuis le départ pour y arriver, la position sur
   chaque tronçon étant la part de son propre itinéraire déjà parcourue.
+
+- **Résultats** : liste de résultats IOF XML 3.0 (ResultList) du logiciel de course. Chaque trace est
+  rattachée à son coureur par le nom (trace ou fichier), ou à la main. On choisit une catégorie : son circuit
+  (même nom dans le fichier des circuits, sinon postes les plus souvent pointés) s'affiche, et seules ses traces
+  restent visibles. Les passages viennent alors des puces électroniques ; les statuts (PM, Ab., Disq.…) sont
+  repris. Un tronçon absent du circuit d'un coureur (papillon, fourche) est marqué « var. », pas « PM ».
 
 À venir : direct.
 
