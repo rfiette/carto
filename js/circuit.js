@@ -258,6 +258,8 @@ function toggleInter(ouvrir){
   btn.setAttribute('aria-expanded',String(ouvrir));
   btn.classList.toggle('active',ouvrir);
   map.invalidateSize();
+  if(ouvrir&&vueBas==='duel')renderDuel(); // largeur du graphique
+  majDuelEtat();
 }
 function setAffichageInter(v){
   affichageInter=v;
@@ -267,6 +269,7 @@ function setAffichageInter(v){
 }
 
 function renderInter(){
+  renderDuel();
   const P=circuit.postes,n=P.length-1,btn=document.getElementById('btn-inter'),zone=document.getElementById('inter-table');
   btn.disabled=n<1;
   if(n<1){toggleInter(false);zone.innerHTML='';return;}
@@ -321,10 +324,10 @@ function choisirTroncon(k){
     let b=L.latLngBounds([circuit.postes[k-1],circuit.postes[k]]);
     for(const c of coureurs){
       const a=c.passages&&c.passages[k-1],z=c.passages&&c.passages[k];
-      if(c.visible&&a&&z)c.pts.slice(a.i,z.i+1).forEach(p=>b.extend(p));
+      if(estAffiche(c)&&a&&z)c.pts.slice(a.i,z.i+1).forEach(p=>b.extend(p));
     }
     map.fitBounds(b,{padding:[50,50],maxZoom:18});
-  } else coureurs.forEach(c=>{if(c.visible&&noms)c.marque.openTooltip();});
+  } else coureurs.forEach(c=>{if(estAffiche(c)&&noms)c.marque.openTooltip();});
   document.getElementById('troncon-info').textContent=k!==null?'Tronçon '+etiquette(k-1)+'–'+etiquette(k)+' : cliquez de nouveau pour revenir au replay.':'Cliquez un tronçon pour comparer les itinéraires.';
   dessinerCircuit();
   renderInter();

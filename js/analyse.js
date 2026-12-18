@@ -440,9 +440,18 @@ function retirerCoureur(id){
 function basculerCoureur(id,v){
   const c=coureurs.find(c=>c.id===id);if(!c)return;
   c.visible=v;
-  [c.trace,c.marque].forEach(l=>v?l.addTo(map):map.removeLayer(l));
-  if(v&&!noms)c.marque.closeTooltip();
+  majVisibilite();
   dessiner();
+}
+// Calques d'un coureur sur la carte selon estAffiche (case cochée, duel en cours)
+function majVisibilite(){
+  for(const c of coureurs){
+    const v=estAffiche(c);
+    for(const l of [c.trace,c.marque]){
+      if(v&&!map.hasLayer(l)){l.addTo(map);if(l===c.marque&&!noms)c.marque.closeTooltip();}
+      else if(!v&&map.hasLayer(l))map.removeLayer(l);
+    }
+  }
 }
 function renommer(id,nom){
   const c=coureurs.find(c=>c.id===id);if(!c)return;
@@ -542,7 +551,7 @@ function dessiner(){
   const maintenant=performance.now(),majListe=maintenant-derniereMajListe>200||!lecture;
   if(majListe)derniereMajListe=maintenant;
   for(const c of coureurs){
-    if(!c.visible)continue;
+    if(!estAffiche(c))continue;
     if(tronconSel!==null){dessinerTroncon(c);continue;}
     const live=majListe&&document.querySelector('[data-live="'+c.id+'"]');
     if(!c.avecTemps){ // pas d'horaire : trace entière, pas de replay
@@ -567,6 +576,7 @@ function dessiner(){
   }
   document.getElementById('horloge').textContent=!timeline.duree?'--:--:--':mode==='reel'?fmtHeure(timeline.debut+T):fmtDuree(T,true);
   if(!lecture||majListe)document.getElementById('curseur').value=Math.round(T/1000);
+  if(majListe&&typeof majDuelLive==='function')majDuelLive();
 }
 
 function boucle(instant){
@@ -607,7 +617,7 @@ function setMode(m){
 function setTrace(v){modeTrace=v;dessiner();}
 function setNoms(v){
   noms=v;
-  coureurs.forEach(c=>{if(!c.visible)return;v?c.marque.openTooltip():c.marque.closeTooltip();});
+  coureurs.forEach(c=>{if(!estAffiche(c))return;v?c.marque.openTooltip():c.marque.closeTooltip();});
 }
 
 // Clavier : espace = lecture/pause, flèches = ±10 s (±1 min avec Maj)

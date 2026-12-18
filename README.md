@@ -19,6 +19,7 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 | `js/main.js` | Démarrage |
 | `analyse.html`, `js/analyse.js`, `css/analyse.css` | Page **Analyse GPX** : replay de traces sur une carte de CO (voir plus bas) |
 | `js/circuit.js` | Analyse GPX : circuit (tracé, import/export IOF XML), détection des passages, temps intermédiaires |
+| `js/duel.js` | Analyse GPX : duel entre deux coureurs (graphique d'écart, gains par tronçon, écart en direct) |
 | `data/NN.geojson`, `data/NN_obsoletes.geojson` | Cartes actives et obsolètes par département |
 | `miniatures/` | Aperçus des cartes (département 13 pour l'instant) |
 | `tests/` | Tests automatiques (Playwright) |
@@ -50,7 +51,13 @@ Replay de traces GPX sur une carte de course d'orientation, entièrement dans le
   (meilleur temps du tronçon en vert) ; ou longueur d'itinéraire et écart à la ligne droite.
   Un clic sur un tronçon affiche les itinéraires de chacun entre les deux postes.
 
-À venir : duel, direct.
+- **Duel** (onglet du panneau « Résultats ») : deux coureurs ayant pointé tous les postes, en départ groupé,
+  seuls sur la carte. Résumé, gains et pertes par tronçon (barres), graphique de l'écart tout au long du
+  circuit (survol : écart à cet endroit ; clic : le replay y va), écart en direct pendant le replay.
+  L'écart à un point du circuit compare les temps mis depuis le départ pour y arriver, la position sur
+  chaque tronçon étant la part de son propre itinéraire déjà parcourue.
+
+À venir : direct.
 
 ## Mettre à jour le site
 

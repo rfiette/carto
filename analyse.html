@@ -155,14 +155,34 @@ document.documentElement.dataset.theme=t;})();
 
   <div class="an-inter" id="inter" hidden>
     <div class="an-inter-tete">
-      <h2 class="an-h">Temps intermédiaires</h2>
-      <div class="seg seg-sm" role="group" aria-label="Affichage">
-        <button id="inter-temps" aria-pressed="true" onclick="setAffichageInter('temps')">Temps</button>
-        <button id="inter-itin" aria-pressed="false" onclick="setAffichageInter('itineraire')">Longueur d'itinéraire</button>
+      <div class="onglets" role="tablist" aria-label="Résultats">
+        <button role="tab" id="onglet-inter" aria-selected="true" aria-controls="inter-table" onclick="setVueBas('inter')">Intermédiaires</button>
+        <button role="tab" id="onglet-duel" aria-selected="false" aria-controls="duel-vue" onclick="setVueBas('duel')">Duel</button>
       </div>
-      <span class="an-aide" id="troncon-info">Cliquez un tronçon pour comparer les itinéraires.</span>
+      <div class="an-inter-outils" id="outils-inter">
+        <div class="seg seg-sm" role="group" aria-label="Affichage">
+          <button id="inter-temps" aria-pressed="true" onclick="setAffichageInter('temps')">Temps</button>
+          <button id="inter-itin" aria-pressed="false" onclick="setAffichageInter('itineraire')">Longueur d'itinéraire</button>
+        </div>
+        <span class="an-aide" id="troncon-info">Cliquez un tronçon pour comparer les itinéraires.</span>
+      </div>
+      <div class="an-inter-outils" id="outils-duel" hidden>
+        <label class="duel-choix"><span class="duel-pastille" id="duel-pastille-a"></span><span class="sr-only">Coureur A</span>
+          <select id="duel-a" onchange="choisirDuel('a',this.value)"></select></label>
+        <button class="duel-inverser" onclick="inverserDuel()" title="Inverser" aria-label="Inverser les deux coureurs">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 7h13l-4-4M17 17H4l4 4"/></svg></button>
+        <label class="duel-choix"><span class="duel-pastille" id="duel-pastille-b"></span><span class="sr-only">Coureur B</span>
+          <select id="duel-b" onchange="choisirDuel('b',this.value)"></select></label>
+      </div>
     </div>
-    <div class="an-inter-table" id="inter-table"></div>
+    <div class="an-inter-table" id="inter-table" role="tabpanel" aria-labelledby="onglet-inter"></div>
+    <div class="duel" id="duel-vue" role="tabpanel" aria-labelledby="onglet-duel" hidden>
+      <p class="duel-resume" id="duel-resume"></p>
+      <div class="duel-corps">
+        <div class="duel-graphe" id="duel-graphe"></div>
+        <div class="duel-table-zone"><table class="duel-table" id="duel-table"></table></div>
+      </div>
+    </div>
   </div>
 
   <div class="an-lecteur" id="lecteur">
@@ -183,8 +203,8 @@ document.documentElement.dataset.theme=t;})();
         <option value="100">×100</option>
       </select>
     </label>
-    <button class="an-btn an-btn-inter" id="btn-inter" onclick="toggleInter()" aria-controls="inter" aria-expanded="false" disabled title="Temps intermédiaires">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg><span class="an-btn-lbl">Intermédiaires</span></button>
+    <button class="an-btn an-btn-inter" id="btn-inter" onclick="toggleInter()" aria-controls="inter" aria-expanded="false" disabled title="Temps intermédiaires et duel">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg><span class="an-btn-lbl">Résultats</span></button>
   </div>
 </div>
 </div>
@@ -216,5 +236,6 @@ document.documentElement.dataset.theme=t;})();
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="js/analyse.js?v=5"></script>
 <script src="js/circuit.js?v=5"></script>
+<script src="js/duel.js?v=5"></script>
 </body>
 </html>

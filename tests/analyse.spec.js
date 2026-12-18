@@ -322,3 +322,90 @@ test('circuit sans coordonnées GPS : message clair', async ({ page }) => {
   expect(suivi.dialogues[0]).toContain('position GPS');
   await expect(page.locator('.cc-sym')).toHaveCount(0);
 });
+
+// ── Duel ─────────────────────────────────────────────────────────────────
+
+async function ouvrirDuel(page) {
+  await chargerTroisTraces(page);
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await page.click('#onglet-duel');
+  await expect(page.locator('#duel-vue')).toBeVisible();
+}
+const affiches = page => page.evaluate(() => coureurs.filter(estAffiche).map(c => c.nom));
+
+test('duel : les deux meilleurs face à face, gains et pertes par tronçon', async ({ page }) => {
+  await ouvrirDuel(page);
+  await expect(page.locator('#onglet-duel')).toHaveAttribute('aria-selected', 'true');
+  // Bruno (postes manquants) ne peut pas être choisi
+  await expect(page.locator('#duel-a option')).toHaveText(['Chloé', 'Alice']);
+  await expect(page.locator('#duel-a')).toHaveValue(await page.evaluate(() => String(coureurs[2].id)));
+  await expect(page.locator('#duel-resume strong')).toHaveText('Chloé bat Alice de 0:28');
+  await expect(page.locator('#duel-resume')).toContainText('Chloé plus rapide sur 3 tronçons, Alice sur 1');
+  // Seules les deux adversaires sur la carte, en départ groupé
+  expect(await affiches(page)).toEqual(['Alice', 'Chloé']);
+  await expect(page.locator('#mode-groupe')).toHaveAttribute('aria-pressed', 'true');
+  // Tableau : tronçon 1–2 gagné par Alice (barre à droite), les autres par Chloé
+  const lignes = page.locator('#duel-table tbody tr');
+  await expect(lignes).toHaveCount(4);
+  await expect(lignes.nth(1).locator('th')).toHaveText('1–2');
+  await expect(lignes.nth(1).locator('.db-d i')).toHaveCount(1);
+  await expect(lignes.nth(1).locator('.db-val')).toHaveText('0:05');
+  await expect(lignes.nth(0).locator('.db-g i')).toHaveCount(1);
+  await expect(page.locator('#duel-table tfoot')).toContainText('Chloé 0:28');
+  // Un clic sur une ligne compare les itinéraires du tronçon
+  await lignes.nth(1).click();
+  await expect(page.locator('#troncon-info')).toContainText('Tronçon 1–2');
+  await expect(page.locator('#duel-table tbody tr.sel')).toHaveCount(1);
+});
+
+test('duel : inverser, choisir un autre adversaire, quitter', async ({ page }) => {
+  await ouvrirDuel(page);
+  await page.click('.duel-inverser');
+  await expect(page.locator('#duel-a option:checked')).toHaveText('Alice');
+  await expect(page.locator('.dg-leg').first()).toHaveText('Alice devant');
+  await expect(page.locator('#duel-resume strong')).toHaveText('Chloé bat Alice de 0:28');
+  // Même coureur des deux côtés : l'autre côté change
+  await page.selectOption('#duel-b', { label: 'Alice' });
+  await expect(page.locator('#duel-a option:checked')).toHaveText('Chloé');
+  // Retour aux intermédiaires : tous les coureurs, heure réelle
+  await page.click('#onglet-inter');
+  expect(await affiches(page)).toEqual(['Alice', 'Bruno', 'Chloé']);
+  await expect(page.locator('#mode-reel')).toHaveAttribute('aria-pressed', 'true');
+  // Fermer le panneau en plein duel fait de même
+  await page.click('#onglet-duel');
+  expect(await affiches(page)).toHaveLength(2);
+  await page.click('#btn-inter');
+  await expect(page.locator('#inter')).toBeHidden();
+  expect(await affiches(page)).toHaveLength(3);
+});
+
+test('duel : écart en direct, graphique survolé et cliqué', async ({ page }) => {
+  await ouvrirDuel(page);
+  await expect(page.locator('#duel-live')).toContainText('Lancez le replay');
+  await page.evaluate(() => allerA(200));
+  // À 3:20 de course, toutes deux entre les postes 1 et 2 : Chloé a encore 6 s d'avance
+  await expect(page.locator('#duel-live')).toHaveText(/Tronçon 1–2 : Chloé devant de 0:0[567]\./);
+  await expect(page.locator('#dg-curseur')).toHaveAttribute('visibility', 'visible');
+  // Survol au poste 1 : Chloé devant de 0:10
+  const zone = page.locator('.dg-zone');
+  const box = await zone.boundingBox();
+  await page.mouse.move(box.x + box.width / 4, box.y + 50);
+  await expect(page.locator('#dg-bulle')).toBeVisible();
+  await expect(page.locator('#dg-bulle')).toContainText(/Chloé devant de 0:(09|10|11)/);
+  // Clic : le replay va au moment où Chloé passe au poste 1 (1:25 après son départ)
+  await page.mouse.click(box.x + box.width / 4, box.y + 50);
+  const t = await page.evaluate(() => T / 1000);
+  expect(t).toBeGreaterThan(82); expect(t).toBeLessThan(88);
+  await page.evaluate(() => allerA(10_000));
+  await expect(page.locator('#duel-live')).toContainText('Arrivée : Chloé devant de 0:28');
+});
+
+test('duel impossible : message quand un seul coureur a tous ses postes', async ({ page }) => {
+  await page.setInputFiles('#in-gpx', ['alice.gpx', 'bruno.gpx'].map(f => path.join(FX, f)));
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await page.click('#onglet-duel');
+  await expect(page.locator('#duel-resume')).toContainText('deux coureurs avec tous les postes');
+  await expect(page.locator('#duel-resume')).toContainText('Postes manquants : Bruno');
+  await expect(page.locator('.dg')).toHaveCount(0);
+  expect(await affiches(page)).toEqual(['Alice', 'Bruno']);
+});
