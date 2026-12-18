@@ -18,6 +18,7 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 | `js/admin.js` | Saisie admin des courses (désactivée) |
 | `js/main.js` | Démarrage |
 | `analyse.html`, `js/analyse.js`, `css/analyse.css` | Page **Analyse GPX** : replay de traces sur une carte de CO (voir plus bas) |
+| `js/circuit.js` | Analyse GPX : circuit (tracé, import/export IOF XML), détection des passages, temps intermédiaires |
 | `data/NN.geojson`, `data/NN_obsoletes.geojson` | Cartes actives et obsolètes par département |
 | `miniatures/` | Aperçus des cartes (département 13 pour l'instant) |
 | `tests/` | Tests automatiques (Playwright) |
@@ -40,8 +41,16 @@ Replay de traces GPX sur une carte de course d'orientation, entièrement dans le
   nom et couleur modifiables.
 - **Replay** : départ à l'heure réelle ou groupé, vitesse ×1 à ×100, trace parcourue, queue de 1 ou 3 min
   ou trace entière. Clavier : espace = lecture/pause, flèches = ±10 s (±1 min avec Maj).
+- **Circuit** : départ, postes et arrivée placés à la souris (déplaçables, clic droit pour supprimer),
+  ou importés d'un fichier IOF XML 3.0 avec coordonnées GPS (OCAD, Purple Pen, Condes…) ; export IOF XML.
+- **Passages** : pour chaque poste, dans l'ordre, premier passage à moins du rayon de détection (15 à 60 m,
+  25 m par défaut) au point le plus proche du poste ; départ = sortie du cercle de départ. Un poste jamais
+  atteint est marqué « PM ». En départ groupé, chacun part au moment où il quitte le départ.
+- **Temps intermédiaires** : temps de chaque tronçon avec son rang, temps cumulé, classement
+  (meilleur temps du tronçon en vert) ; ou longueur d'itinéraire et écart à la ligne droite.
+  Un clic sur un tronçon affiche les itinéraires de chacun entre les deux postes.
 
-À venir : postes et temps intermédiaires, duel, direct.
+À venir : duel, direct.
 
 ## Mettre à jour le site
 

@@ -185,3 +185,140 @@ test('mobile : panneau dans un tiroir, lecteur visible, pas de défilement horiz
   expect(s.erreurs).toEqual([]);
   await page.close();
 });
+
+// ── Circuit et temps intermédiaires ──────────────────────────────────────
+
+const chargerTroisTraces = page => page.setInputFiles('#in-gpx', ['alice.gpx', 'bruno.gpx', 'chloe.gpx'].map(f => path.join(FX, f)));
+const ligneInter = (page, nom) => page.locator('table.inter tbody tr', { hasText: nom });
+
+test('circuit IOF XML : intermédiaires, classement, postes manquants', async ({ page }) => {
+  await chargerTroisTraces(page);
+  await expect(page.locator('#btn-inter')).toBeDisabled();
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await expect(page.locator('#circuit-resume')).toContainText('3 postes');
+  await expect(page.locator('#sel-circuit')).toBeVisible();          // 2 circuits dans le fichier
+  await expect(page.locator('#inter')).toBeVisible();
+  await expect(page.locator('table.inter thead th.cc-leg')).toHaveText(['D–1400 m', '1–2599 m', '2–3400 m', '3–A599 m']);
+  // Classement : Chloé (7:47), Alice (8:15), puis Bruno qui a fait le circuit à l'envers
+  const lignes = page.locator('table.inter tbody tr');
+  await expect(lignes).toHaveCount(3);
+  await expect(lignes.nth(0)).toContainText('Chloé');
+  await expect(lignes.nth(0).locator('td').first()).toHaveText('07:47');
+  await expect(lignes.nth(1)).toContainText('Alice');
+  await expect(lignes.nth(1).locator('td').first()).toHaveText('08:15');
+  await expect(lignes.nth(2)).toContainText('Bruno');
+  await expect(lignes.nth(2).locator('td.pm')).toHaveCount(3);
+  // Tronçon 1–2 : Alice va tout droit (2:30), plus vite que Chloé qui contourne (2:35)
+  await expect(ligneInter(page, 'Alice').locator('td').nth(2)).toHaveClass(/best/);
+  await expect(ligneInter(page, 'Alice').locator('td').nth(2)).toContainText('02:30');
+  await expect(ligneInter(page, 'Chloé').locator('td').nth(2)).toContainText('02:35');
+  // Autre circuit du fichier
+  await page.selectOption('#sel-circuit', { label: 'Circuit sprint' });
+  await expect(page.locator('table.inter thead th.cc-leg')).toHaveCount(2);
+  await expect(page.locator('#circuit-resume')).toContainText('1 poste');
+});
+
+test('longueur d\'itinéraire : distance parcourue et écart à la ligne droite', async ({ page }) => {
+  await chargerTroisTraces(page);
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await page.click('#inter-itin');
+  await expect(page.locator('#inter-itin')).toHaveAttribute('aria-pressed', 'true');
+  const c12 = ligneInter(page, 'Chloé').locator('td').nth(2);
+  await expect(c12).toContainText('679 m');
+  await expect(c12).toContainText('+13 %');
+  await expect(ligneInter(page, 'Alice').locator('td').nth(2)).toContainText('599 m');
+  // L'ordre reste celui du temps
+  await expect(page.locator('table.inter tbody tr').first()).toContainText('Chloé');
+});
+
+test('tronçon : comparer les itinéraires, puis revenir au replay', async ({ page }) => {
+  await chargerTroisTraces(page);
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  const entete = page.locator('table.inter thead th.cc-leg').nth(1);
+  await entete.click();
+  await expect(page.locator('table.inter thead th.cc-leg').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#troncon-info')).toContainText('Tronçon 1–2');
+  const etat = () => page.evaluate(() => coureurs.map(c => ({ n: c.trace.getLatLngs().length, o: c.marque.options.opacity })));
+  let e = await etat();
+  expect(e[0].n).toBeGreaterThan(20);   // Alice : morceau de trace entre les postes 1 et 2
+  expect(e[1].n).toBe(0);               // Bruno : poste 2 manquant
+  expect(e.every(x => x.o === 0)).toBe(true);
+  await expect(page.locator('.an-nom')).toHaveCount(0);
+  // Clavier, puis lecture : on quitte le tronçon
+  await page.locator('table.inter thead th.cc-leg').nth(1).press('Enter');
+  await expect(page.locator('#troncon-info')).toContainText('Cliquez un tronçon');
+  await page.locator('table.inter thead th.cc-leg').nth(2).click();
+  await page.click('#btn-play');
+  await expect(page.locator('#troncon-info')).toContainText('Cliquez un tronçon');
+  e = await etat();
+  expect(e.every(x => x.o > 0)).toBe(true);          // marqueurs revenus (à demi-opacité avant le départ)
+});
+
+test('départ groupé : chacun part au moment où il quitte le départ du circuit', async ({ page }) => {
+  await chargerTroisTraces(page);
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await page.click('#mode-groupe');
+  await page.evaluate(() => allerA(0));
+  await expect(page.locator('.an-coureur').nth(0).locator('.an-c-live')).toHaveText('00:00 · 0 m');
+  await page.evaluate(() => allerA(95));
+  // Alice quitte le départ à 9:00:05 et pointe le poste 1 à 9:01:40
+  expect(await page.evaluate(() => { const c = coureurs[0]; return Math.round(distance(position(c, instantCoureur(c)), circuit.postes[1])); })).toBeLessThan(3);
+});
+
+test('tracer un circuit à la souris, l\'annuler point par point, l\'exporter', async ({ page }) => {
+  await chargerTroisTraces(page);
+  await page.click('#btn-tracer');
+  await expect(page.locator('#bandeau-trace')).toBeVisible();
+  await expect(page.locator('#bandeau-texte')).toContainText('départ');
+  const cliquer = async ([x, y]) => {
+    const p = await page.evaluate(l => map.latLngToContainerPoint(l), ll(x, y));
+    const box = await page.locator('#map').boundingBox();
+    await page.mouse.click(box.x + p.x, box.y + p.y);
+  };
+  for (const pt of [[0, 0], [400, 0], [200, 300]]) await cliquer(pt);
+  await expect(page.locator('.cc-sym')).toHaveCount(3);
+  await page.click('#bandeau-annuler');                 // retire le point (200, 300)
+  await expect(page.locator('.cc-sym')).toHaveCount(2);
+  await cliquer([400, 600]);
+  await cliquer([0, 600]);
+  await page.click('#bandeau-terminer');
+  await expect(page.locator('#bandeau-trace')).toBeHidden();
+  expect(await page.evaluate(() => circuit.postes.map(p => p.type))).toEqual(['depart', 'poste', 'poste', 'arrivee']);
+  await expect(page.locator('#circuit-resume')).toContainText('2 postes');
+  await expect(page.locator('table.inter thead th.cc-leg')).toHaveText([/D–1(399|400|401) m/, /1–2(599|600|601) m/, /2–A(399|400|401) m/]); // à la précision du clic près
+  // Le circuit fini n'est plus modifiable par clic sur la carte
+  await cliquer([200, 300]);
+  await expect(page.locator('.cc-sym')).toHaveCount(4);
+  // Export IOF XML, relisible par l'import
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('text=Exporter')]);
+  const xml = fs.readFileSync(await dl.path(), 'utf8');
+  expect(xml).toContain('iofVersion="3.0"');
+  expect(xml).toContain('<CourseControl type="Finish"><Control>F1</Control></CourseControl>');
+  expect(xml.match(/<Control><Id>3\d<\/Id>/g)).toHaveLength(2);
+  await page.click('text=Effacer');
+  await expect(page.locator('.cc-sym')).toHaveCount(0);
+  await expect(page.locator('#btn-inter')).toBeDisabled();
+  await page.setInputFiles('#in-circuit', { name: 'export.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
+  await expect(page.locator('.cc-sym')).toHaveCount(4);
+});
+
+test('rayon de détection : un poste mal placé est trouvé avec un rayon plus grand', async ({ page }) => {
+  await page.setInputFiles('#in-gpx', [path.join(FX, 'chloe.gpx')]);
+  await page.setInputFiles('#in-circuit', path.join(FX, 'circuit.xml'));
+  await expect(ligneInter(page, 'Chloé').locator('td.pm')).toHaveCount(0);
+  // Poste 1 décalé de 50 m vers l'est : Chloé passe à 44 m
+  await page.evaluate(p => { Object.assign(circuit.postes[1], p); majCircuit(); }, ll(450, 0));
+  await expect(ligneInter(page, 'Chloé').locator('td.pm').first()).toBeVisible();
+  await page.selectOption('#sel-rayon', '60');
+  await expect(ligneInter(page, 'Chloé').locator('td.pm')).toHaveCount(0);
+  await page.selectOption('#sel-rayon', '25');
+  await expect(ligneInter(page, 'Chloé').locator('td.pm').first()).toBeVisible();
+});
+
+test('circuit sans coordonnées GPS : message clair', async ({ page }) => {
+  const xml = fs.readFileSync(path.join(FX, 'circuit.xml'), 'utf8').replace(/<Position[^>]*\/>/g, '');
+  await page.setInputFiles('#in-circuit', { name: 'sans-gps.xml', mimeType: 'application/xml', buffer: Buffer.from(xml) });
+  await expect.poll(() => suivi.dialogues.length).toBe(1);
+  expect(suivi.dialogues[0]).toContain('position GPS');
+  await expect(page.locator('.cc-sym')).toHaveCount(0);
+});

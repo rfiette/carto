@@ -415,6 +415,7 @@ async function chargerGPX(fichiers){
     const t0s=avec.map(c=>c.t0);
     if(Math.max(...t0s)-Math.min(...t0s)>12*3600e3)setMode('groupe');
   }
+  majPassages();
   majTimeline();
   if(!carteCO.calques.length)cadrer();
   majVide();
@@ -434,7 +435,7 @@ function retirerCoureur(id){
   const i=coureurs.findIndex(c=>c.id===id);if(i<0)return;
   const c=coureurs[i];map.removeLayer(c.trace);map.removeLayer(c.marque);
   coureurs.splice(i,1);
-  renderListe();majTimeline();majVide();
+  renderListe();majPassages();majTimeline();majVide();
 }
 function basculerCoureur(id,v){
   const c=coureurs.find(c=>c.id===id);if(!c)return;
@@ -447,10 +448,12 @@ function renommer(id,nom){
   const c=coureurs.find(c=>c.id===id);if(!c)return;
   c.nom=nom.trim()||c.nom;
   c.marque.setTooltipContent(esc(c.nom));
+  renderInter();
 }
 function recolorer(id,couleur){
   const c=coureurs.find(c=>c.id===id);if(!c)return;
   c.couleur=couleur;c.trace.setStyle({color:couleur});c.marque.setStyle({fillColor:couleur});
+  renderInter();
 }
 
 function renderListe(){
@@ -483,6 +486,7 @@ function bornesTraces(){
 function cadrer(){
   let b=bornesTraces();
   carteCO.calques.forEach(c=>{b=b?b.extend(c.getBounds()):L.latLngBounds(c.getBounds().getSouthWest(),c.getBounds().getNorthEast());});
+  const bc=bornesCircuit();if(bc)b=b?b.extend(bc):bc;
   if(b&&b.isValid())map.fitBounds(b,{padding:[30,30]});
 }
 function majVide(){document.getElementById('vide').hidden=coureurs.length>0||carteCO.calques.length>0;}
@@ -504,7 +508,7 @@ function majTimeline(){
   else if(mode==='reel'){
     const d=Math.min(...avec.map(c=>c.t0)),f=Math.max(...avec.map(c=>c.t1));
     timeline={debut:d,duree:f-d};
-  } else timeline={debut:0,duree:Math.max(...avec.map(c=>c.t1-c.t0))};
+  } else timeline={debut:0,duree:Math.max(...avec.map(c=>c.t1-depart(c)))};
   T=Math.min(T,timeline.duree);
   const cur=document.getElementById('curseur');
   cur.max=Math.round(timeline.duree/1000);cur.disabled=!timeline.duree;
@@ -515,7 +519,9 @@ function majTimeline(){
 }
 
 // Instant absolu (ms) de la course du coureur correspondant à la position T
-const instantCoureur=c=>mode==='reel'?timeline.debut+T:c.t0+T;
+// Heure de départ d'un coureur : passage au départ du circuit s'il est détecté, sinon début du GPX
+const depart=c=>c.tDep??c.t0;
+const instantCoureur=c=>mode==='reel'?timeline.debut+T:depart(c)+T;
 
 // Indice du dernier point dont l'horaire est ≤ t (recherche dichotomique)
 function indice(pts,t){
@@ -537,9 +543,10 @@ function dessiner(){
   if(majListe)derniereMajListe=maintenant;
   for(const c of coureurs){
     if(!c.visible)continue;
+    if(tronconSel!==null){dessinerTroncon(c);continue;}
     const live=majListe&&document.querySelector('[data-live="'+c.id+'"]');
     if(!c.avecTemps){ // pas d'horaire : trace entière, pas de replay
-      c.trace.setLatLngs(c.pts);c.marque.setLatLng(c.pts[c.pts.length-1]);
+      c.trace.setLatLngs(c.pts);c.marque.setLatLng(c.pts[c.pts.length-1]);c.marque.setStyle({opacity:1,fillOpacity:1});
       if(live)live.textContent='';
       continue;
     }
@@ -550,10 +557,11 @@ function dessiner(){
     else {const j=indice(c.pts,t-(+modeTrace)*1000);pts=c.pts.slice(j+1,pos.i+1).concat([pos]);if(t-(+modeTrace)*1000>c.pts[0].t)pts.unshift(position(c,t-(+modeTrace)*1000));}
     c.trace.setLatLngs(pts);
     c.marque.setLatLng([pos.lat,pos.lng]);
-    const avant=t<c.t0,fini=t>=c.t1;
+    const t0=depart(c),avant=t<t0,fini=t>=c.t1;
     c.marque.setStyle({fillOpacity:avant?.35:1,opacity:avant?.5:1});
     if(live){
-      live.textContent=avant?'départ dans '+fmtDuree(c.t0-t):fmtDuree(Math.min(t,c.t1)-c.t0)+' · '+fmtDist(pos.d)+(fini?' · arrivé':'');
+      const d0=c.passages&&c.passages[0]?c.passages[0].d:0;
+      live.textContent=avant?'départ dans '+fmtDuree(t0-t):fmtDuree(Math.min(t,c.t1)-t0)+' · '+fmtDist(Math.max(0,pos.d-d0))+(fini?' · arrivé':'');
       live.classList.toggle('fini',fini);
     }
   }
@@ -572,6 +580,7 @@ function boucle(instant){
 function lecturer(){
   if(!timeline.duree)return;
   if(T>=timeline.duree)T=0;
+  if(tronconSel!==null)choisirTroncon(null);
   lecture=true;dernierInstant=null;
   majBoutonPlay();
   requestAnimationFrame(boucle);
@@ -584,7 +593,7 @@ function majBoutonPlay(){
   const b=document.getElementById('btn-play');
   b.setAttribute('aria-label',lecture?'Pause':'Lecture');b.title=(lecture?'Pause':'Lecture')+' (espace)';
 }
-function allerA(s){T=Math.max(0,Math.min(timeline.duree,s*1000));dernierInstant=null;dessiner();}
+function allerA(s){if(tronconSel!==null)choisirTroncon(null);T=Math.max(0,Math.min(timeline.duree,s*1000));dernierInstant=null;dessiner();}
 
 function setMode(m){
   if(m===mode)return;
@@ -610,6 +619,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();
     allerA(T/1000+(e.key==='ArrowRight'?1:-1)*(e.shiftKey?60:10));
   } else if(e.key==='Escape'&&!document.getElementById('calage').hidden)fermerCalage();
+  else if(e.key==='Escape'&&traceEnCours)terminerTrace();
 });
 
 // ── GLISSER-DÉPOSER ─────────────────────────────────────────────────────
