@@ -141,11 +141,11 @@ export class Chercheur {
   }
 
   mesurer(pts) {
-    const r = reechantillonner(pts, 5), profil = [];
+    const r = reechantillonner(pts, 5), profil = [], horaire = [0];
     let d = 0, t = 0, chemin = 0, dplus = 0, bas = Infinity;
     for (let i = 1; i < pts.length; i++) {
       const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-      d += l; t += this.segment(pts[i - 1], pts[i], 1, null, false);
+      d += l; t += this.segment(pts[i - 1], pts[i], 1, null, false); horaire.push(t);
       const n = Math.max(1, Math.round(l / 2));
       for (let u = 0; u < n; u++) if (estChemin(this.cls[this.case([0, 1].map(c => pts[i - 1][c] + ((pts[i][c] - pts[i - 1][c]) * (u + 0.5)) / n))])) chemin += l / n;
     }
@@ -156,7 +156,7 @@ export class Chercheur {
       profil.push([s, z]);
       if (z < bas) bas = z; else if (z > bas + 1) { dplus += z - bas; bas = z; } // 1 m de marge contre le bruit
     });
-    return { pts, distance: d, temps: t, chemin: d ? chemin / d : 0, dplus, profil };
+    return { pts, distance: d, temps: t, chemin: d ? chemin / d : 0, dplus, profil, horaire };
   }
 
   // Part de l'itinéraire qui suit (à moins de r mètres) un autre itinéraire

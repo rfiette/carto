@@ -4,6 +4,7 @@ import { chargerTerrain, lambert93 } from './donnees.js';
 import { Grille } from './geometrie.js';
 import { REGLAGES } from './itineraires.js';
 import { Vue3D } from './scene.js';
+import { Replay } from './replay.js';
 
 const $ = id => document.getElementById(id);
 const attendre = () => new Promise(r => setTimeout(r, 20));
@@ -12,6 +13,7 @@ const temps = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${String(s
 const metres = d => (d >= 1000 ? (d / 1000).toFixed(2).replace('.', ',') + ' km' : Math.round(d / 10) * 10 + ' m');
 const SORTES = { rapide: ['Le plus rapide', '#d6246e'], chemin: ['Par les chemins', '#2a78d6'], autre: ['Autre option', '#c98500'] };
 
+let replay = null, onglet = 'itis';
 let vue = null, ouvrier = null, carte = null; // carte : { nom, b, L, H, epsg, cle }
 let postes = [], legs = [], actif = 0, seuls = new Set(Object.keys(SORTES)), reglages = { ...REGLAGES }, serie = 0;
 
@@ -42,13 +44,19 @@ async function ouvrir(nom, buffer, fourni = null) {
     ouvrier.onerror = e => erreur("Le calcul d'itinéraires s'est arrêté : " + e.message);
     ouvrier.postMessage({ type: 'grille', grille }); ouvrier.postMessage({ type: 'reglages', reglages });
     carte = { nom, b, L, H, epsg: ocad.geo.epsg, cle: `cartoco-relief:${nom}:${buffer.byteLength}` };
-    window.__relief = { vue, etat: () => ({ postes, legs, actif, carte }) }; // pour les tests
+    replay = replay || new Replay({
+      vue, temps, metres, html, erreur, nomPoste, postes: () => postes, legs: () => legs, actif: () => actif, choisirLeg,
+      projeter: (lon, lat) => { if (carte.epsg !== 2154) throw new Error("L'import de traces ne marche que pour les cartes en Lambert-93."); const [x, y] = lambert93(lon, lat); return [x - carte.b.x0, carte.b.y1 - y]; },
+      dedans: p => p.x > 0 && p.y > 0 && p.x < carte.L && p.y < carte.H,
+    });
+    window.__relief = { vue, replay, etat: () => ({ postes, legs, actif, carte }) }; // pour les tests
 
     $('nom').textContent = nom.replace(/\.ocd$/i, '').replace(/_/g, ' ');
     $('infos').textContent = `1:${ocad.geo.echelle.toLocaleString('fr-FR')} · ${(zone.a.reduce((s, v) => s + v, 0) / 1e4).toFixed(1).replace('.', ',')} km²` + (plat ? '' : ` · altitude ${Math.round(vue.bas)} m et plus`) + (vue.nbArbres ? ` · ${vue.nbArbres.toLocaleString('fr-FR')} arbres repérés au LiDAR` : '');
     $('credit').textContent = plat ? '' : 'Relief, végétation et photo © IGN';
     document.querySelector('[data-habit=photo]').hidden = !t.photo;
     postes = relire() || (window.__AUTONOME?.circuit || []).map(([e, n]) => ({ x: e - b.x0, y: b.y1 - n }));
+    replay.vider(); choisirOnglet('itis');
     actif = Math.min(1, postes.length - 1); editer(!postes.length); habiller('naturel'); changer();
     if (plat) erreur(ocad.geo.reel ? "L'IGN n'a pas fourni le relief de cette zone : le terrain est affiché à plat et les temps ignorent la pente." : "Cette carte n'est pas géoréférencée : le terrain est affiché à plat et les temps ignorent la pente.");
     else if (objets.some(o => o.code === 526 && o.type === 3)) erreur("Cette carte semble dessinée avec les anciens symboles ISOM 2000 : certains chemins et obstacles peuvent être mal interprétés.");
@@ -81,15 +89,16 @@ function changer(memeCarte = true) {
     legs[i] = anciens.find(l => l && l.cle === cle) || { cle, id: ++serie, a, b, r: null };
     if (!legs[i].demande) { legs[i].demande = true; ouvrier.postMessage({ type: 'interposte', id: legs[i].id, a, b }); }
   }
-  afficher(); dessiner();
+  afficher(); dessiner(); replay.changer();
 }
+function choisirLeg(i) { actif = i; afficher(); dessiner(); replay.surLeg(); if (replay.scene.camera === 'libre') vue.cadrer(postes[i - 1], postes[i]); }
 function recevoir({ data }) {
   const i = legs.findIndex(l => l && l.id === data.id);
   if (i < 0) return;
   legs[i].r = data.r; afficher(); if (i === actif) dessiner();
 }
 function dessiner() {
-  const r = legs[actif]?.r, itis = r && !r.erreur ? ['autre', 'chemin', 'rapide'].filter(s => r[s] && seuls.has(s)).map(s => ({ pts: r[s].pts, couleur: SORTES[s][1] })) : [];
+  const r = legs[actif]?.r, itis = onglet === 'itis' && r && !r.erreur ? ['autre', 'chemin', 'rapide'].filter(s => r[s] && seuls.has(s)).map(s => ({ pts: r[s].pts, couleur: SORTES[s][1] })) : [];
   vue.dessiner(postes.map((p, i) => ({ ...p, nom: nomPoste(i) })), actif, itis);
 }
 function editer(v) {
@@ -189,17 +198,28 @@ function brancherProfil(r) {
 }
 $('legs').onclick = ev => {
   const l = ev.target.closest('[data-leg]'), i = ev.target.closest('[data-iti]');
-  if (l) { actif = +l.dataset.leg; afficher(); dessiner(); vue.cadrer(postes[actif - 1], postes[actif]); $('legs').querySelector(`[data-leg="${actif}"]`).focus({ preventScroll: true }); }
+  if (l) { choisirLeg(+l.dataset.leg); $('legs').querySelector(`[data-leg="${actif}"]`).focus({ preventScroll: true }); }
   if (i) { const s = i.dataset.iti; if (seuls.has(s)) seuls.delete(s); else seuls.add(s); afficher(); dessiner(); $('legs').querySelector(`[data-iti="${s}"]`)?.focus({ preventScroll: true }); }
 };
+
+// --- onglets Itinéraires / Coureurs ---
+function choisirOnglet(o) {
+  onglet = o;
+  for (const n of ['itis', 'coureurs']) { $('o-' + n).setAttribute('aria-selected', n === o); $('o-' + n).tabIndex = n === o ? 0 : -1; $('p-' + n).hidden = n !== o; }
+  $('vue').classList.toggle('relecture', o === 'coureurs');
+  replay.onglet(o === 'coureurs'); dessiner();
+}
+$('o-itis').onclick = () => choisirOnglet('itis');
+$('o-coureurs').onclick = () => choisirOnglet('coureurs');
+document.querySelector('.onglets').onkeydown = e => { if (/^Arrow(Left|Right)$/.test(e.key)) { const o = onglet === 'itis' ? 'coureurs' : 'itis'; choisirOnglet(o); $('o-' + o).focus(); } };
 
 // --- affichage ---
 function habiller(h) { vue.habiller(h); document.querySelectorAll('[data-habit]').forEach(b => b.setAttribute('aria-pressed', b.dataset.habit === h)); }
 $('habits').onclick = e => { const h = e.target.dataset.habit; if (h) habiller(h); };
 const bascule = (id, f) => { $(id).onclick = () => { const v = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', v); f(v); }; };
 bascule('b-arbres', v => vue.montrerArbres(v)); bascule('b-rochers', v => vue.montrerRochers(v));
-$('b-ensemble').onclick = () => vue.vueEnsemble();
-$('b-dessus').onclick = () => (postes.length > 1 ? vue.dessus(postes[actif - 1], postes[actif]) : vue.dessus());
+$('b-ensemble').onclick = () => { replay.filmer('libre'); vue.vueEnsemble(); };
+$('b-dessus').onclick = () => (replay.filmer('libre'), postes.length > 1 ? vue.dessus(postes[actif - 1], postes[actif]) : vue.dessus());
 
 // --- réglages ---
 const CURSEURS = [

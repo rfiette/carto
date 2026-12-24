@@ -48,6 +48,15 @@ document.documentElement.dataset.theme=t;})();
     </div>
     <p id="aide"></p>
     <p id="credit"></p>
+    <div id="temps" role="group" aria-label="Relecture de la course" hidden>
+      <div class="ligne-t"><button class="btn principal" id="t-jouer">Lecture</button><output id="t-heure">0:00</output><input type="range" id="t-barre" min="0" max="0" step="1" value="0" aria-label="Temps de course"></div>
+      <div class="ligne-t">
+        <div class="seg" id="t-camera" role="group" aria-label="Caméra"><button data-camera="libre" aria-pressed="true">Libre</button><button data-camera="suivre" aria-pressed="false">Suivre</button><button data-camera="yeux" aria-pressed="false">Yeux du coureur</button></div>
+        <label>Vitesse <select id="t-vitesse"><option value="1">×1</option><option value="5">×5</option><option value="10" selected>×10</option><option value="30">×30</option><option value="60">×60</option></select></label>
+        <label>Départ <select id="t-calage"><option value="depart">groupé</option><option value="reel">heure réelle</option><option value="poste">groupé à l'interposte</option></select></label>
+        <label>Trace <select id="t-queue"><option value="30">30 s</option><option value="120" selected>2 min</option><option value="Infinity">complète</option><option value="0">aucune</option></select></label>
+      </div>
+    </div>
   </div>
 
   <aside id="panneau" aria-label="Circuit et itinéraires">
@@ -58,12 +67,26 @@ document.documentElement.dataset.theme=t;})();
 
     <section class="circuit">
       <button class="btn principal" id="b-editer" aria-pressed="false">Placer les postes</button>
-      <label class="btn" for="xml">Importer (IOF XML)</label><input type="file" id="xml" accept=".xml" class="cache">
+      <input type="file" id="xml" accept=".xml" class="cache"><label class="btn" for="xml">Importer (IOF XML)</label>
       <button class="btn" id="b-annuler">Retirer le dernier</button>
       <button class="btn" id="b-effacer">Tout effacer</button>
       <select id="choix-circuit" aria-label="Circuit" hidden></select>
     </section>
 
+    <div class="onglets" role="tablist" aria-label="Analyse">
+      <button role="tab" id="o-itis" aria-controls="p-itis" aria-selected="true">Itinéraires</button>
+      <button role="tab" id="o-coureurs" aria-controls="p-coureurs" aria-selected="false">Coureurs</button>
+    </div>
+
+    <section id="p-coureurs" role="tabpanel" aria-labelledby="o-coureurs" hidden>
+      <div class="ajout">
+        <input type="file" id="gpx" accept=".gpx" multiple class="cache"><label class="btn" for="gpx">Ajouter des traces GPX</label>
+        <button class="btn" id="b-demo">Coureurs simulés</button>
+      </div>
+      <div id="coureurs"></div>
+    </section>
+
+    <div id="p-itis" role="tabpanel" aria-labelledby="o-itis">
     <section id="legs" aria-label="Interpostes"></section>
 
     <details id="reglages">
@@ -72,6 +95,7 @@ document.documentElement.dataset.theme=t;})();
       <button class="btn" id="b-defaut">Valeurs par défaut</button>
       <p class="note">Les temps servent à comparer les itinéraires entre eux. Ils ne comptent ni la lecture de carte ni les erreurs.</p>
     </details>
+    </div>
   </aside>
 </main>
 

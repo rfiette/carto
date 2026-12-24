@@ -44,10 +44,12 @@ Ne pas déposer de fichier `.ocd` dans ce dépôt : il est public.
 | `itineraires.js`, `calcul.js` | Recherche d'itinéraires (A*), en arrière-plan |
 | `donnees.js` | Services de l'IGN |
 | `carte2d.js`, `scene.js` | Dessin de la carte, vue 3D |
+| `traces.js`, `coureurs3d.js`, `replay.js` | Relecture des coureurs : traces GPX, personnages et caméra, ligne de temps et temps par interposte |
 | `app.js` | Interface |
 
 Pour chaque interposte : le plus rapide, le plus rapide en restant surtout sur les chemins, et une option
-qui passe vraiment ailleurs. `vendor/three.js` est la bibliothèque 3D three.js (licence MIT).
+qui passe vraiment ailleurs. L'onglet Coureurs rejoue des traces GPX (une par coureur) sur le terrain ; elles restent
+sur l'appareil et ne sont pas enregistrées. `vendor/three.js` est la bibliothèque 3D three.js (licence MIT).
 
 Version en un seul fichier, qui s'ouvre sans serveur ni Internet (elle **contient la carte**, à ne pas publier sans accord) :
 

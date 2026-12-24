@@ -23,7 +23,8 @@ export class Vue3D {
     this.ctl = new T.MapControls(this.camera, this.rendu.domElement);
     Object.assign(this.ctl, { enableDamping: true, dampingFactor: 0.12, zoomToCursor: true, maxPolarAngle: 1.5, minDistance: 25, maxDistance: 7000, screenSpacePanning: false });
     this.ctl.addEventListener('change', () => this.invalider());
-    this.scene.add(new T.HemisphereLight('#eaf2ff', '#7a7458', 1.9));
+    this.ciel = new T.HemisphereLight('#eaf2ff', '#7a7458', 1.9);
+    this.scene.add(this.ciel);
     const soleil = new T.DirectionalLight('#fff2dc', 2.4);
     soleil.position.set(-1, 1.5, -1); // nord-ouest, comme l'ombrage des cartes
     this.scene.add(soleil);
@@ -40,17 +41,22 @@ export class Vue3D {
   }
   invalider() { this.sale = true; }
   image() {
+    const t = performance.now(), dt = Math.min(0.25, (t - (this.tAvant || t)) / 1000); this.tAvant = t;
     if (this.vol) this.avancerVol();
-    this.ctl.update();
+    if (this.m) this.surImage?.(dt); // relecture des coureurs
+    if (!this.pilotee) this.ctl.update();
     if (!this.sale || !this.m) return;
     this.sale = false;
     const c = this.camera.position, sol = this.sol(c.x + this.L / 2, c.z + this.H / 2);
-    if (c.y < sol + 6) c.y = sol + 6; // jamais sous terre
+    if (!this.pilotee && c.y < sol + 6) c.y = sol + 6; // jamais sous terre
     for (const t of this.tuiles) {
       const d = Math.hypot(c.x - t.x, c.y - t.y, c.z - t.z), pres = d < LOIN;
       t.pres.visible = this.arbresVisibles && pres; t.loin.visible = this.arbresVisibles && !pres;
     }
     this.rendu.render(this.scene, this.camera);
+    if (this.dessus3D) { // coureurs : par-dessus les arbres, pour ne jamais les perdre de vue
+      this.rendu.autoClear = false; this.rendu.clearDepth(); this.rendu.render(this.dessus3D, this.camera); this.rendu.autoClear = true;
+    }
   }
 
   // Altitude affichée (mètres au-dessus du point bas) au point local (x, y)
@@ -401,8 +407,10 @@ export class Vue3D {
       this.etiquette(p.nom, p.x, p.y, V, '#fff');
     });
     itis.forEach(({ pts, couleur }, i) => { this.trait(pts, '#ffffff', 8, 2.2, 20 + i * 4); this.trait(pts, couleur, 5, 2.4, 22 + i * 4); });
-    this.invalider();
+    this.circuitDiscret(!!this.discret); this.invalider();
   }
+  // À hauteur d'homme, seuls les numéros des postes restent affichés
+  circuitDiscret(v) { this.discret = v; for (const o of this.surcouche.children) if (!o.isSprite) o.visible = !v; }
   montrerPoint(x, y, couleur) {
     if (!this.curseur) {
       const k = toile(64, 64), c = k.getContext('2d'); c.fillStyle = '#fff'; c.beginPath(); c.arc(32, 32, 30, 0, 7); c.fill(); c.fillStyle = couleur; c.beginPath(); c.arc(32, 32, 21, 0, 7); c.fill();
@@ -507,7 +515,7 @@ function formeArbre(cotes) {
   if (!cotes) return teinter(new T.ConeGeometry(1, 0.85, 4, 1, true).translate(0, 0.575, 0), vert);
   return T.mergeGeometries([
     teinter(new T.CylinderGeometry(0.05, 0.09, 0.4, 4, 1, true).translate(0, 0.2, 0), () => [1.5, 0.95, 0.8]),
-    teinter(new T.ConeGeometry(1, 0.5, cotes, 1).translate(0, 0.47, 0), vert),
+    teinter(new T.ConeGeometry(1, 0.5, cotes, 1).translate(0, 0.47, 0), y => vert(Math.max(0.3, y))),
     teinter(new T.ConeGeometry(0.72, 0.45, cotes, 1).translate(0, 0.775, 0), vert),
   ]);
 }

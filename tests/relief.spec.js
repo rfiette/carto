@@ -84,7 +84,7 @@ test('relief : allure, masquage, placement à la souris et mémoire du circuit',
   await page.reload(); await deposer(page, ocadFictif(CARTE)); await chargee(page);
   await expect(page.locator('.leg')).toHaveCount(1); // circuit retrouvé
   await page.click('#b-effacer');
-  await expect(page.locator('.vide')).toBeVisible();
+  await expect(page.locator('#legs .vide')).toBeVisible();
 });
 
 test('relief : circuit IOF XML', async ({ page }) => {
@@ -117,4 +117,76 @@ test('relief : utilisable sur un téléphone', async ({ page }) => {
   await poser(page, [[200, 300], [600, 300]]);
   await expect(page.locator('[data-iti=rapide]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+// Trace GPX : points [x, y, seconde] en mètres depuis le coin sud-ouest de la carte fictive.
+// Conversion linéaire Lambert-93 → WGS84 autour de 652000 / 6862000, calculée à part avec proj4 (erreur < 0,1 m).
+const gpx = (l, heure = '09:00:00', nom = 'x') => `<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1"><trk><name>${nom}</name><trkseg>${l.map(([x, y, s]) =>
+  `<trkpt lat="${LATLON[1] + x * LATLON[3] + y * LATLON[5]}" lon="${LATLON[0] + x * LATLON[2] + y * LATLON[4]}"><ele>1</ele>${s === null ? '' : `<time>${new Date(Date.parse(`2026-05-01T${heure}Z`) + s * 1000).toISOString()}</time>`}</trkpt>`).join('')}</trkseg></trk></gpx>`;
+const LATLON = [2.34581196, 48.85624814, 1.362831e-5, 7.388524e-8, -1.129200e-7, 8.992885e-6];
+// Ligne droite entre deux points, un point toutes les 5 s
+const aller = (a, b, t0, t1) => { const l = []; for (let t = t0; t <= t1; t += 5) { const u = (t - t0) / (t1 - t0); l.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, t]); } return l; };
+const fichier = (name, texte) => ({ name, mimeType: 'application/gpx+xml', buffer: Buffer.from(texte) });
+
+test('relief : relecture des coureurs, temps par interposte et calage des départs', async ({ page }) => {
+  const { erreurs } = await ouvrir(page); await deposer(page, ocadFictif(CARTE)); await chargee(page);
+  await poser(page, [[100, 250], [300, 250], [300, 100]]); // D, 1, A
+  await page.click('#o-coureurs');
+  await expect(page.locator('#coureurs')).toContainText('Ajoutez les traces GPX');
+  // Alice attend 60 s au départ, met 100 s puis 50 s ; un saut de GPS à écarter. Bob part 5 min après, 80 s, et ne va pas à l'arrivée.
+  const alice = [...aller([100, 250], [100, 250], 0, 60), ...aller([100, 250], [300, 250], 65, 160), ...aller([300, 250], [300, 100], 165, 210)];
+  alice[20] = [900, 900, alice[20][2]];
+  const bob = [...aller([100, 250], [300, 250], 0, 80), ...aller([300, 250], [380, 330], 85, 140)];
+  await page.setInputFiles('#gpx', [fichier('Alice_Martin.gpx', gpx(alice)), fichier('Bob <i>.gpx', gpx(bob, '09:05:00'))]);
+  await expect(page.locator('#coureurs tbody tr')).toHaveCount(2);
+  const p = await page.evaluate(() => window.__relief.replay.coureurs.map(c => ({ nom: c.nom, passages: c.passages, dist: c.trace.D[c.trace.n - 1] })));
+  expect(p.map(c => c.nom)).toEqual(['Alice Martin', 'Bob <i>']);
+  expect(Math.abs(p[0].passages[1] - p[0].passages[0] - 100)).toBeLessThan(8);
+  expect(Math.abs(p[0].passages[2] - p[0].passages[1] - 50)).toBeLessThan(5);
+  expect(p[0].dist).toBeLessThan(365); // le saut de GPS n'est pas compté
+  expect(p[1].passages[2]).toBeNull();
+  await page.click('[data-pas="-1"]');
+  await expect(page.locator('#coureurs tbody tr').first()).toContainText('Bob'); // le plus rapide sur D → 1
+  await page.click('[data-pas="1"]');
+  await expect(page.locator('#coureurs tbody tr').first()).toContainText('Alice');
+  await expect(page.locator('#coureurs tbody tr').nth(1)).toContainText('—');
+
+  // Position des coureurs selon le calage choisi (mètres depuis le coin sud-ouest)
+  const ou = t => page.evaluate(t => { const { replay, etat } = window.__relief, { b } = etat().carte; return replay.coureurs.map(c => { const [x, y] = c.trace.position(t + c.decal); return [Math.round(x + b.x0 - 652000), Math.round(b.y1 - y - 6862000)]; }); }, t);
+  let q = await ou(40); expect(Math.abs(q[0][0] - 180)).toBeLessThan(18); expect(Math.abs(q[1][0] - 200)).toBeLessThan(18);
+  await page.selectOption('#t-calage', 'reel');
+  q = await ou(300); expect(q[0][1]).toBeLessThan(105); expect(q[1][0]).toBeLessThan(110); // Alice est arrivée quand Bob part
+  await page.selectOption('#t-calage', 'poste');
+  q = await ou(0); expect(Math.abs(q[0][0] - q[1][0])).toBeLessThan(15); // ensemble au poste 1
+
+  await page.selectOption('#t-calage', 'depart'); await page.selectOption('#t-vitesse', '30');
+  await page.click('#t-jouer');
+  await expect.poll(() => page.evaluate(() => window.__relief.replay.t)).toBeGreaterThan(20);
+  for (const c of ['suivre', 'yeux']) {
+    await page.click(`[data-camera=${c}]`); await page.evaluate(() => { const { replay } = window.__relief; replay.jouer(false); replay.t = 30; replay.sale = true; });
+    await expect.poll(() => page.evaluate(() => { const { vue, replay } = window.__relief, c = replay.coureurs[replay.choisi], [x, y] = c.trace.position(replay.t + c.decal); return vue.camera.position.distanceTo(vue.pos(x, y)); })).toBeLessThan(c === 'yeux' ? 2.5 : 120);
+  }
+  await page.click('[data-oter="1"]');
+  await expect(page.locator('#coureurs tbody tr')).toHaveCount(1);
+  await page.click('#o-itis');
+  await expect(page.locator('#temps')).toBeHidden(); await expect(page.locator('[data-iti=rapide]')).toBeVisible();
+  expect(erreurs).toEqual([]);
+});
+
+test('relief : traces inutilisables signalées, coureurs simulés annoncés comme tels', async ({ page }) => {
+  await ouvrir(page); await deposer(page, ocadFictif(CARTE)); await chargee(page);
+  await page.click('#o-coureurs');
+  await page.click('#b-demo'); await expect(page.locator('#erreur')).toContainText('circuit');
+  const l = aller([100, 250], [300, 250], 0, 80);
+  await page.setInputFiles('#gpx', [fichier('a.gpx', gpx(l.map(([x, y]) => [x, y, null]))), fichier('b.gpx', '<html></html>'), fichier('c.gpx', gpx(l.map(([x, y, t]) => [x + 9000, y, t])))]);
+  await expect(page.locator('#erreur')).toContainText('a.gpx ne contient pas de trace avec des heures');
+  await expect(page.locator('#erreur')).toContainText("b.gpx n'est pas un fichier GPX");
+  await expect(page.locator('#erreur')).toContainText('en dehors de la carte');
+  await page.click('#erreur-ok');
+  await poser(page, [[200, 300], [600, 300], [650, 450]]);
+  await page.waitForFunction(() => window.__relief.etat().legs.slice(1).every(l => l.r));
+  await page.click('#b-demo');
+  await expect(page.locator('#coureurs tbody tr')).toHaveCount(4);
+  await expect(page.locator('#coureurs')).toContainText('pas de vraies traces');
+  expect(await page.evaluate(() => window.__relief.replay.coureurs.every(c => !c.passages.includes(null)))).toBe(true);
 });
