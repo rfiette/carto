@@ -4,3 +4,5 @@ Thumbs.db
 node_modules/
 test-results/
 playwright-report/
+# Cartes OCAD : droits réservés, jamais dans ce dépôt public
+*.ocd

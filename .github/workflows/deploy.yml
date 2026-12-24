@@ -38,6 +38,7 @@ jobs:
             .github/**
             miniatures/**
             tests/**
+            outils/**
             node_modules/**
             package.json
             package-lock.json

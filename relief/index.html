@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="jour">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CartoCO Relief — carte de CO en 3D et choix d'itinéraires</title>
+<meta name="description" content="Ouvrez une carte OCAD : terrain en 3D et 2 ou 3 itinéraires comparés pour chaque interposte.">
+<script>
+(function(){var t;try{t=localStorage.getItem('cartoco-theme');}catch(e){}
+if(t!=='jour'&&t!=='nuit')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'nuit':'jour';
+document.documentElement.dataset.theme=t;})();
+</script>
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap">
+<link rel="stylesheet" href="relief.css?v=1">
+</head>
+<body>
+
+<section id="accueil">
+  <div class="accueil-boite">
+    <h1>La carte de CO en relief</h1>
+    <p>Ouvrez une carte OCAD : le terrain s'affiche en 3D, et chaque interposte est comparé selon 2 ou 3 itinéraires.</p>
+    <label id="depot" class="depot">
+      <input type="file" id="fichier" accept=".ocd">
+      <strong>Choisir un fichier .ocd</strong>
+      <span>ou le déposer ici — OCAD 2018 ou plus récent, symboles ISOM 2017</span>
+    </label>
+    <p class="note">La carte n'est pas envoyée : elle est lue sur cet appareil. Seules les coordonnées de la zone sont transmises à l'IGN pour obtenir le relief, les arbres et la photo aérienne.</p>
+    <p><a href="../">Retour à la cartothèque</a></p>
+  </div>
+</section>
+
+<div id="attente" role="status" hidden><div class="rond" aria-hidden="true"></div><p id="attente-texte"></p></div>
+<div id="erreur" role="alert" hidden><p id="erreur-texte"></p><button class="btn" id="erreur-ok">Fermer</button></div>
+
+<main id="outil" hidden>
+  <div id="vue">
+    <div class="barre" role="toolbar" aria-label="Affichage">
+      <div class="seg" id="habits" role="group" aria-label="Habillage du terrain">
+        <button data-habit="naturel" aria-pressed="true">Naturel</button><button data-habit="carte" aria-pressed="false">Carte</button><button data-habit="photo" aria-pressed="false">Photo</button>
+      </div>
+      <div class="seg" role="group" aria-label="Éléments affichés">
+        <button id="b-arbres" aria-pressed="true">Arbres</button><button id="b-rochers" aria-pressed="true">Rochers</button>
+      </div>
+      <div class="seg" role="group" aria-label="Point de vue">
+        <button id="b-ensemble">Vue d'ensemble</button><button id="b-dessus">De dessus</button>
+      </div>
+    </div>
+    <p id="aide"></p>
+    <p id="credit"></p>
+  </div>
+
+  <aside id="panneau" aria-label="Circuit et itinéraires">
+    <header>
+      <div><h1 id="nom"></h1><p id="infos"></p></div>
+      <button class="btn" id="b-changer">Autre carte</button>
+    </header>
+
+    <section class="circuit">
+      <button class="btn principal" id="b-editer" aria-pressed="false">Placer les postes</button>
+      <label class="btn" for="xml">Importer (IOF XML)</label><input type="file" id="xml" accept=".xml" class="cache">
+      <button class="btn" id="b-annuler">Retirer le dernier</button>
+      <button class="btn" id="b-effacer">Tout effacer</button>
+      <select id="choix-circuit" aria-label="Circuit" hidden></select>
+    </section>
+
+    <section id="legs" aria-label="Interpostes"></section>
+
+    <details id="reglages">
+      <summary>Réglages du coureur</summary>
+      <div id="curseurs"></div>
+      <button class="btn" id="b-defaut">Valeurs par défaut</button>
+      <p class="note">Les temps servent à comparer les itinéraires entre eux. Ils ne comptent ni la lecture de carte ni les erreurs.</p>
+    </details>
+  </aside>
+</main>
+
+<script type="module" src="js/app.js?v=1"></script>
+</body>
+</html>
