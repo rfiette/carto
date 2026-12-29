@@ -4,3 +4,5 @@ Thumbs.db
 node_modules/
 test-results/
 playwright-report/
+residence/outils/cache/
+__pycache__/

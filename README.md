@@ -19,6 +19,7 @@ Site statique (Leaflet, sans étape de compilation) : `index.html` + `css/` + `j
 | `js/main.js` | Démarrage |
 | `data/NN.geojson`, `data/NN_obsoletes.geojson` | Cartes actives et obsolètes par département |
 | `miniatures/` | Aperçus des cartes (département 13 pour l'instant) |
+| `residence/` | Autre site, indépendant : « Au bord de l'eau », choix d'une résidence secondaire (voir `residence/README.md`) |
 | `tests/` | Tests automatiques (Playwright) |
 | `favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | Icône du site (« Repère ») |
 | `img/apercu.png` | Image d'aperçu quand le lien est partagé (1200 × 630) |

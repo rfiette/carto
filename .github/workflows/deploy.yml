@@ -38,6 +38,8 @@ jobs:
             .github/**
             miniatures/**
             tests/**
+            residence/outils/**
+            residence/README.md
             node_modules/**
             package.json
             package-lock.json

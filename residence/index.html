@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Au bord de l'eau · choisir notre résidence secondaire</title>
+<meta name="description" content="Comparer les communes à moins de 3 h de Gardanne : prix, rivières, parcelles, nature, climat, animations.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-vue="liste">
+<aside class="panneau" id="panneau" aria-label="Recherche et classement">
+  <header class="tete">
+    <h1>Au bord de l'eau</h1>
+    <p id="sous-titre">Chargement des communes…</p>
+  </header>
+  <nav class="onglets" role="tablist">
+    <button role="tab" id="t-liste" aria-controls="p-liste" aria-selected="true">Classement</button>
+    <button role="tab" id="t-criteres" aria-controls="p-criteres" aria-selected="false">Nos critères</button>
+    <button role="tab" id="t-favoris" aria-controls="p-favoris" aria-selected="false">Favoris <span id="nb-fav"></span></button>
+  </nav>
+  <section id="p-liste" role="tabpanel" aria-labelledby="t-liste">
+    <form class="filtres" id="filtres" onsubmit="return false">
+      <label class="champ"><span>Commune</span><input type="search" id="f-nom" placeholder="Sisteron, 04200, Drôme…" autocomplete="off"></label>
+      <fieldset class="champ double"><legend>Trajet depuis Gardanne <output id="o-temps"></output></legend>
+        <div class="plage"><input type="range" id="f-tmin" min="0" max="180" step="5" aria-label="Trajet minimum"><input type="range" id="f-tmax" min="0" max="180" step="5" aria-label="Trajet maximum"></div>
+      </fieldset>
+      <label class="champ"><span>Prix des maisons, au plus <output id="o-prix"></output></span><input type="range" id="f-prix" min="1000" max="8000" step="100"></label>
+      <div class="puces" role="group" aria-label="Indispensables">
+        <label><input type="checkbox" id="f-riv">Petite rivière au village</label>
+        <label><input type="checkbox" id="f-boul">Boulangerie</label>
+        <label><input type="checkbox" id="f-med">Médecin</label>
+        <label><input type="checkbox" id="f-marche">Marché</label>
+        <label><input type="checkbox" id="f-parc">Dans un parc naturel</label>
+        <label><input type="checkbox" id="f-frais">Moins de 45 jours à 30 °C</label>
+      </div>
+    </form>
+    <div class="bilan"><strong id="compte"></strong><label>Trier par <select id="tri"></select></label></div>
+    <ol class="liste" id="liste"></ol>
+    <button class="plus" id="plus" hidden>Afficher la suite</button>
+  </section>
+  <section id="p-criteres" role="tabpanel" aria-labelledby="t-criteres" hidden></section>
+  <section id="p-favoris" role="tabpanel" aria-labelledby="t-favoris" hidden></section>
+</aside>
+
+<main class="scene">
+  <div id="carte" aria-label="Carte"></div>
+  <div class="outils">
+    <label class="couleur">Colorer par <select id="colorer"></select></label>
+    <button id="b-couches" aria-expanded="false" aria-controls="couches">Couches</button>
+  </div>
+  <div class="couches" id="couches" hidden></div>
+  <button class="chercher" id="b-chercher" hidden>Chercher les terrains au bord de l'eau ici</button>
+  <div class="legende" id="legende"></div>
+  <div class="message" id="message" role="status" hidden></div>
+</main>
+
+<aside class="fiche" id="fiche" aria-label="Fiche" hidden></aside>
+
+<nav class="bas" aria-label="Navigation">
+  <button data-va="liste" aria-current="true">Classement</button>
+  <button data-va="criteres">Critères</button>
+  <button data-va="carte">Carte</button>
+  <button data-va="favoris">Favoris</button>
+</nav>
+<div class="bulle" id="bulle" hidden></div>
+<dialog id="comparer" aria-label="Comparer les favoris"></dialog>
+
+<script src="https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js" integrity="sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" crossorigin="anonymous"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
